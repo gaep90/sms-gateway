@@ -146,7 +146,7 @@ curl -X POST https://gateway.example.com/IT-messages \
 
 ### POST /otp
 
-Generates a one-time code, queues an SMS with the text `Il tuo codice di verifica è: <code>` and returns the code in the response, so your application can verify it later.
+Generates a one-time code, queues an SMS with the text `Il tuo codice di verifica è: <code>` (the openapi.com text; change it with [`SMSGW_OTP_TEXT`](configuration.md#environment-variables)) and returns the code in the response, so your application can verify it later.
 
 | Field | Type | Required | Description |
 |---|---|---|---|

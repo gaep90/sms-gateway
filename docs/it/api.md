@@ -146,7 +146,7 @@ curl -X POST https://gateway.example.com/IT-messages \
 
 ### POST /otp
 
-Genera un codice monouso, mette in coda un SMS con il testo `Il tuo codice di verifica è: <code>` e restituisce il codice nella risposta, così la tua applicazione può verificarlo in seguito.
+Genera un codice monouso, mette in coda un SMS con il testo `Il tuo codice di verifica è: <code>` (quello di openapi.com; si cambia con [`SMSGW_OTP_TEXT`](configurazione.md#variabili-dambiente)) e restituisce il codice nella risposta, così la tua applicazione può verificarlo in seguito.
 
 | Campo | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|

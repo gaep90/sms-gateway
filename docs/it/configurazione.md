@@ -20,6 +20,7 @@ smsgw legge tutta la configurazione dalle variabili d'ambiente all'avvio.
 | `SMSGW_RECEIVE_HEADERS` | vuoto | Header aggiuntivi per il callback, come oggetto JSON di stringhe, ad esempio `{"Authorization": "Bearer <secret>"}`. |
 | `SMSGW_RECEIVE_RETRY` | `3` | Tentativi ripetuti quando il callback non risponde con uno stato 2xx, da `0` a `5`. Le attese partono da 30 secondi e raddoppiano ogni volta, fino a un massimo di un'ora. |
 | `SMSGW_DOCS` | `1` | `0` disattiva `/docs` e `/openapi.json`. |
+| `SMSGW_OTP_TEXT` | vuota | Testo dell'SMS inviato da `POST /otp`, con `{code}` una sola volta al posto del codice, al massimo 300 caratteri, per esempio `Your verification code is: {code}`. Vuota: `Il tuo codice di verifica è: {code}`, il testo che openapi.com invia ai numeri italiani. |
 
 Le variabili booleane (`SMSGW_DELIVERY_REPORTS`, `SMSGW_DOCS`) sono disattivate con `0`, `false`, `no` o `off`, e attive con qualsiasi altro valore.
 
@@ -53,6 +54,7 @@ SMSGW_RECEIVE_HEADERS='{"Authorization": "Bearer <secret>"}'
 | `SMSGW_RECEIVE_URL` | Come sopra. |
 | `SMSGW_RECEIVE_HEADERS` | Come sopra. |
 | `SMSGW_RECEIVE_RETRY` | Come sopra. |
+| `SMSGW_OTP_TEXT` | Come sopra. |
 
 ```ini
 SMSGW_DEVICE=/dev/serial/by-id/usb-<vendor>_<model>-if01-port0

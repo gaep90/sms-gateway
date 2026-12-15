@@ -154,8 +154,12 @@ def to_response(row: Mapping[str, Any]) -> dict:
 
 
 def create_otp(conn: sqlite3.Connection, username: str, body: Any, *,
-               auto_sim: SimRef | None, now: datetime | None = None) -> dict:
-    """POST /otp: convalida, genera (o riusa) il codice, accoda e restituisce `data`."""
+               auto_sim: SimRef | None, now: datetime | None = None,
+               text: str | None = None) -> dict:
+    """POST /otp: convalida, genera (o riusa) il codice, accoda e restituisce `data`.
+
+    `text`: modello dell'SMS con {code} (SMSGW_OTP_TEXT); None: OTP_TEXT.
+    """
     if not isinstance(body, dict):
         raise ApiError(422, errors.MISSING_RECIPIENT, MSG_MISSING_RECIPIENT)
     raw_length = body.get("length")
@@ -175,7 +179,7 @@ def create_otp(conn: sqlite3.Connection, username: str, body: Any, *,
     conn.execute("BEGIN IMMEDIATE")
     try:
         data = _queue(conn, username, recipient, callback, length, alphanumeric, cache_seconds,
-                      dry_run, auto_sim, now or datetime.now(timezone.utc))
+                      dry_run, auto_sim, now or datetime.now(timezone.utc), text or OTP_TEXT)
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
@@ -185,9 +189,9 @@ def create_otp(conn: sqlite3.Connection, username: str, body: Any, *,
 
 def _queue(conn: sqlite3.Connection, username: str, recipient: str, callback: dict | None,
            length: int, alphanumeric: bool, cache_seconds: int, dry_run: bool,
-           auto_sim: SimRef | None, now: datetime) -> dict:
+           auto_sim: SimRef | None, now: datetime, template: str) -> dict:
     code = _code(conn, username, recipient, length, alphanumeric, cache_seconds, now)
-    text = OTP_TEXT.format(code=code)
+    text = template.replace("{code}", code)   # non format(): il modello può avere altre graffe
     info = analyze(text)
 
     created = timefmt.format(now)

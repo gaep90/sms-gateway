@@ -75,7 +75,7 @@ Whatever the value of `sender`, the recipient sees the SIM's phone number.
 | Topic | openapi.com | smsgw |
 |---|---|---|
 | Recipients | Any country | Italian mobile numbers only; other countries get `422`, code `9001` "This gateway only sends to Italian (+39) numbers." |
-| Text | Depends on the recipient's country; in Italian: "Il tuo codice di verifica è: <code>" | Always "Il tuo codice di verifica è: <code>" |
+| Text | Depends on the recipient's country; in Italian: "Il tuo codice di verifica è: <code>" | "Il tuo codice di verifica è: <code>" by default; your own text with `SMSGW_OTP_TEXT` |
 | Sender | `OpenapiOTP` | The connected SIM, chosen automatically. `sender` in the request is ignored |
 | `cacheSeconds` | Reuses the code for the same recipient within the window | Same, but the cache is kept per token: two applications with different tokens never share a code |
 | `antiPumping` | Documented as blocking high-risk countries (`3013`) | Accepted, no effect; `otpOptions.antiPumping` is always `false` |

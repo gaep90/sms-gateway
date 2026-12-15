@@ -84,7 +84,8 @@ async def post_otp(request: Request, username: str = Depends(require_token),
                    conn: sqlite3.Connection = Depends(get_conn)):
     body = await _json_body(request)
     auto_sim = request.app.state.current_sim()
-    data = await run_in_threadpool(otp.create_otp, conn, username, body, auto_sim=auto_sim)
+    data = await run_in_threadpool(otp.create_otp, conn, username, body, auto_sim=auto_sim,
+                                   text=request.app.state.settings.otp_text)
     if not data["options"]["dryRun"]:
         request.app.state.notify_new_message()
     return errors.data_body(data)

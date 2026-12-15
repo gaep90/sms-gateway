@@ -14,6 +14,8 @@ Con systemd le variabili si impostano nel file di unità (Environment= o Environ
                              (nel file di systemd tra apici singoli)
     SMSGW_RECEIVE_RETRY      nuovi tentativi della callback se fallisce, 0-5 (3)
     SMSGW_DOCS               0 per non pubblicare /docs e /openapi.json (1)
+    SMSGW_OTP_TEXT           testo dell'SMS di POST /otp, con {code} al posto del codice
+                             ("Il tuo codice di verifica è: {code}", come openapi.com verso +39)
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ class Settings:
     receive_headers: dict[str, str] = field(default_factory=dict)
     receive_retry: int = 3
     docs: bool = True
+    otp_text: str | None = None   # None: il testo di openapi.com (otp.OTP_TEXT)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -58,6 +61,7 @@ class Settings:
             receive_headers=_headers(os.environ.get("SMSGW_RECEIVE_HEADERS", "")),
             receive_retry=_retry(os.environ.get("SMSGW_RECEIVE_RETRY", "3")),
             docs=_flag("SMSGW_DOCS", "1"),
+            otp_text=_otp_text(os.environ.get("SMSGW_OTP_TEXT", "")),
         )
 
 
@@ -86,6 +90,20 @@ def _receive_url(value: str) -> str | None:
         port = 0
     if port == 0 and parts.netloc.rpartition("]")[2].count(":"):
         raise ValueError("SMSGW_RECEIVE_URL has an invalid port")
+    return value
+
+
+OTP_TEXT_MAX = 300
+
+
+def _otp_text(value: str) -> str | None:
+    value = value.strip()
+    if not value:
+        return None
+    if value.count("{code}") != 1:
+        raise ValueError("SMSGW_OTP_TEXT must contain {code} exactly once")
+    if len(value) > OTP_TEXT_MAX:
+        raise ValueError(f"SMSGW_OTP_TEXT must be at most {OTP_TEXT_MAX} characters")
     return value
 
 
