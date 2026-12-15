@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Database locale e dati di esercizio
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Parametri dei test contro un servizio reale (contengono il token)
+.env
+tests/.env
+
+# Materiale di sviluppo: resta solo in locale
+tests/
+contract/
+dev/
+tools/probe_sandbox.py
+SPEC-gateway-sms.md
+THREAT-MODEL.md
+pytest.ini

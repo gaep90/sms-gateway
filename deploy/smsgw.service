@@ -1,0 +1,43 @@
+# Gateway SMS su chiavette USB: servizio systemd.
+# Installazione: docs/installazione-raspberry-pi.md
+#   sudo cp deploy/smsgw.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now smsgw
+
+[Unit]
+Description=Gateway SMS su chiavette USB (smsgw)
+Documentation=file:///opt/smsgw/src/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=smsgw
+Group=smsgw
+# Le porte delle chiavette (/dev/ttyACM*, /dev/ttyUSB*) sono root:dialout
+SupplementaryGroups=dialout
+# Crea /var/lib/smsgw, di proprietà di smsgw: lì sta il database
+StateDirectory=smsgw
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/smsgw
+EnvironmentFile=/etc/smsgw/smsgw.env
+ExecStartPre=/opt/smsgw/venv/bin/smsgw db init
+ExecStart=/opt/smsgw/venv/bin/smsgw serve
+Restart=on-failure
+RestartSec=5
+# All'arresto il lavoratore finisce la parte che sta inviando (al massimo 10 s di attesa)
+TimeoutStopSec=30
+
+# Restrizioni: il servizio scrive solo in /var/lib/smsgw
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+# Niente PrivateDevices: nasconderebbe le porte delle chiavette
+
+[Install]
+WantedBy=multi-user.target

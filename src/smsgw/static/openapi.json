@@ -1,0 +1,899 @@
+{
+ "openapi": "3.0.1",
+ "info": {
+  "title": "smsgw SMS gateway",
+  "version": "0.0.1",
+  "description": "REST API of **smsgw**, a self-hosted SMS gateway that sends and receives SMS through USB modems with SIM cards.\n\nThe sending endpoints are compatible with the [openapi.com SMS v2 API](https://console.openapi.com/apis/sms/documentation) (version 1.6.2): an application can move between openapi.com and this gateway by changing only the base URL and the token. `/received-messages` is an extension of the gateway.\n\n**Authentication.** Every endpoint requires `Authorization: Bearer <token>`. Tokens are created on the gateway with `smsgw token add <name>`. Each token sees only the messages sent with it.\n\n**Envelope.** Successful responses are `{\"data\": ..., \"success\": true, \"message\": \"\", \"error\": null}`; errors are `{\"success\": false, \"message\": \"...\", \"error\": <code>, \"code\": <code>, \"data\": null}`.\n\n**Limits.** Italian recipients only (`+39`); request bodies up to 2 MiB (`413`, code 9002); `limit` up to 1000.\n\nThis document is derived from the openapi.com SMS v2 OpenAPI file (Apache License 2.0): endpoints that the gateway does not implement were removed, and the received-messages endpoints, the error envelope and the gateway limits were added.",
+  "license": {
+   "name": "Apache-2.0 (derived from the openapi.com SMS v2 OpenAPI file)",
+   "url": "https://www.apache.org/licenses/LICENSE-2.0"
+  }
+ },
+ "servers": [
+  {
+   "url": "/",
+   "description": "This gateway"
+  }
+ ],
+ "security": [
+  {
+   "bearerAuth": []
+  }
+ ],
+ "tags": [
+  {
+   "name": "Messages",
+   "description": "Send SMS and OTP codes, and read the messages sent."
+  },
+  {
+   "name": "Received messages",
+   "description": "Read the SMS received by the gateway SIMs."
+  }
+ ],
+ "paths": {
+  "/IT-messages": {
+   "post": {
+    "tags": [
+     "Messages"
+    ],
+    "summary": "Send a new SMS message (Italy)",
+    "description": "Creates and queues an SMS to an Italian mobile number. The gateway sends it from one of its SIMs (`sender`: the name or number of a SIM, or omitted for automatic choice). Long texts are split in parts (GSM-7 or UCS-2). With `options.dryRun` the message is validated but not stored or sent.",
+    "requestBody": {
+     "description": "Data of the message to be sent.",
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SendMessageRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Message Accepted and Queued",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/MessageResponse"
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Entity (invalid data, wrong country)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        },
+        "examples": {
+         "Wrong Country": {
+          "value": {
+           "code": 2013,
+           "message": "The recipient number does not belong to the supported country for this endpoint (IT)."
+          }
+         },
+         "Sender Not Approved": {
+          "value": {
+           "code": 2065,
+           "message": "Sender 'MyBrand' is not approved for this country. Registration and approval required before sending."
+          }
+         },
+         "Sender Waiting For Correction": {
+          "value": {
+           "code": 2066,
+           "message": "Sender 'MyBrand' for country 'ES' is waiting for a correction of its registration data (state PATCH_REQUIRED). Sending is suspended until the corrected data are sent with PATCH /senders/665f1c2e8a1b2c3d4e5f6a7b and approved again."
+          }
+         },
+         "Company Verification Required": {
+          "value": {
+           "code": 2062,
+           "message": "Sending to Italy requires a verified company account. Complete company verification or contact support."
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or wrong token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Request body larger than 2 MiB (code 9002)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Invalid JSON body (code 141)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "callbacks": {
+     "callback": {
+      "{$request.body#/callback/url}": {
+       "post": {
+        "summary": "Callback for message status updates",
+        "description": "When a callback URL is provided in the request, our system will send an asynchronous POST request to that URL whenever the state of the message changes.",
+        "requestBody": {
+         "$ref": "#/components/requestBodies/CallbackStatusUpdate"
+        },
+        "responses": {
+         "200": {
+          "$ref": "#/components/responses/Callback200"
+         },
+         "400": {
+          "$ref": "#/components/responses/Callback400"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/otp": {
+   "post": {
+    "tags": [
+     "Messages"
+    ],
+    "summary": "Send an OTP verification message",
+    "description": "Generates an OTP code and sends it by SMS to an Italian mobile number from one of the gateway SIMs, ahead of other queued messages. With `cacheSeconds` the same code is reused for the same recipient and token within the window. `callback` is stored but not called.",
+    "requestBody": {
+     "description": "Data for the OTP message.",
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SendOTPRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OTP Sent",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/OTPMessageResponse"
+          }
+         }
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Unprocessable Entity (invalid data, wrong country)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        },
+        "examples": {
+         "Invalid Length": {
+          "value": {
+           "code": 3010,
+           "message": "Length must be between 4 and 10."
+          }
+         },
+         "Blocked By Anti Pumping": {
+          "value": {
+           "code": 3013,
+           "message": "OTP blocked by antiPumping: destination country 'UZ' is considered at high risk of SMS pumping."
+          }
+         },
+         "Invalid Recipient": {
+          "value": {
+           "code": 2011,
+           "message": "Invalid mobile phone number. Use E.164 format."
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or wrong token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Request body larger than 2 MiB (code 9002)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Invalid JSON body (code 141)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "callbacks": {
+     "callback": {
+      "{$request.body#/callback/url}": {
+       "post": {
+        "summary": "Callback for OTP status updates",
+        "description": "When a callback URL is provided in the request, our system will send an asynchronous POST request to that URL whenever the state of the message changes.",
+        "requestBody": {
+         "$ref": "#/components/requestBodies/CallbackOTPStatusUpdate"
+        },
+        "responses": {
+         "200": {
+          "$ref": "#/components/responses/Callback200"
+         },
+         "400": {
+          "$ref": "#/components/responses/Callback400"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/messages": {
+   "get": {
+    "tags": [
+     "Messages"
+    ],
+    "summary": "Retrieve the list of sent messages",
+    "description": "Messages sent with the token of the request, most recent first. An empty list answers 404 (code 1010). `limit` is capped at 1000.",
+    "parameters": [
+     {
+      "name": "skip",
+      "in": "query",
+      "description": "Number of messages to skip for pagination.",
+      "schema": {
+       "type": "integer",
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "description": "Maximum number of messages to return.",
+      "schema": {
+       "type": "integer",
+       "default": 100,
+       "maximum": 1000
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Operation successful",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MessageResponse"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized"
+     }
+    }
+   }
+  },
+  "/messages/{id}": {
+   "get": {
+    "tags": [
+     "Messages"
+    ],
+    "summary": "Retrieve a single message",
+    "description": "A message sent with the token of the request. A message of another token answers like an unknown id (404, code 1012).",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "description": "The unique ID of the message to retrieve.",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Operation successful",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/MessageResponse"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Unauthorized"
+     },
+     "404": {
+      "description": "Message Not Found"
+     }
+    }
+   }
+  },
+  "/received-messages": {
+   "get": {
+    "tags": [
+     "Received messages"
+    ],
+    "summary": "Retrieve the list of received messages",
+    "description": "SMS received by the gateway SIMs, most recent first, visible to every token. Multipart messages are joined. An empty list answers 404 (code 1010).",
+    "operationId": "listReceivedMessages",
+    "parameters": [
+     {
+      "name": "skip",
+      "in": "query",
+      "description": "Number of messages to skip for pagination.",
+      "schema": {
+       "type": "integer",
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "description": "Maximum number of messages to return.",
+      "schema": {
+       "type": "integer",
+       "default": 100,
+       "maximum": 1000
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Operation successful",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ReceivedMessage"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or wrong token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No messages found (code 1010)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/received-messages/{id}": {
+   "get": {
+    "tags": [
+     "Received messages"
+    ],
+    "summary": "Retrieve a single received message",
+    "operationId": "getReceivedMessage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "ID of the received message.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Operation successful",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/ReceivedMessage"
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed id (code 1011)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or wrong token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No messages found (code 1012)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "BaseMessageResponse": {
+    "type": "object",
+    "description": "Object representing a message.",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique ID of the message in our system.",
+      "example": "633aabe3e4a9a0e69811ad7f"
+     },
+     "username": {
+      "type": "string",
+      "description": "Username of the account that sent the message."
+     },
+     "state": {
+      "type": "string",
+      "description": "The current state of the message. The maximum expiration time for delivery attempts is 48 hours. If a message cannot be delivered within this window, its status will change to EXPIRED.",
+      "enum": [
+       "NEW",
+       "PENDING",
+       "UNDELIVERABLE",
+       "DELIVERED",
+       "EXPIRED",
+       "REJECTED"
+      ]
+     },
+     "sender": {
+      "type": "string",
+      "nullable": true,
+      "description": "The sender used for the delivery."
+     },
+     "recipient": {
+      "type": "string",
+      "description": "The recipient of the message."
+     },
+     "internationalPrefix": {
+      "type": "string",
+      "description": "The international prefix of the recipient's number.",
+      "example": "39"
+     },
+     "countryCode": {
+      "type": "string",
+      "description": "The ISO country code of the recipient.",
+      "example": "IT"
+     },
+     "message": {
+      "type": "string",
+      "description": "The text of the sent message."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "The encoding detected for the message.",
+      "enum": [
+       "GSM-7",
+       "UCS-2"
+      ]
+     },
+     "charactersCount": {
+      "type": "integer",
+      "description": "The number of characters calculated according to the encoding rules."
+     },
+     "messageCount": {
+      "type": "integer",
+      "description": "The number of SMS segments required to send the message."
+     },
+     "price": {
+      "type": "number",
+      "format": "float",
+      "default": 0,
+      "description": "Always 0 on the gateway."
+     },
+     "totalPrice": {
+      "type": "number",
+      "format": "float",
+      "default": 0,
+      "description": "Always 0 on the gateway."
+     },
+     "blocklisted": {
+      "type": "boolean",
+      "description": "Always false/null on the gateway: it has no content filter."
+     },
+     "blocklistedReason": {
+      "type": "string",
+      "description": "Always false/null on the gateway: it has no content filter."
+     },
+     "options": {
+      "$ref": "#/components/schemas/MessageOptions"
+     },
+     "callback": {
+      "$ref": "#/components/schemas/CallbackOptions"
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "sentAt": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+     },
+     "deliveredAt": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true
+     }
+    }
+   },
+   "CallbackOptions": {
+    "type": "object",
+    "description": "This is our standardized OpenAPI callback system. It enables the configuration of parameters for receiving notifications about status updates of asynchronous requests to this endpoint.",
+    "properties": {
+     "method": {
+      "type": "string",
+      "description": "Specify the callback method. When set to **POST**, a standard HTTP POST request will be initiated with the Content-Type header set to application/x-www-form-urlencoded. The JSON data will be encoded into a key-value pair named data (customizable using the field parameter) within the request body. If the method is set to **JSON**, a direct HTTP POST request will be made with the Content-Type header set to application/json. The raw JSON data will be directly inserted into the request body without any encoding.",
+      "enum": [
+       "POST",
+       "JSON"
+      ],
+      "default": "JSON"
+     },
+     "field": {
+      "type": "string",
+      "description": "This parameter works in conjunction with the **method** parameter set to **POST**. When provided as a string, it determines the name of the parameter that will be sent in the POST request.",
+      "example": "data",
+      "default": "data"
+     },
+     "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "A valid URL capable of handling POST requests must be entered into this parameter. For endpoints requiring authentication, the **headers** parameter can be used to specify **basic auth** or **bearer auth**. The maximum timeout is 30 seconds. If **retry** is set, the system will retry up to **retry** times until a 200 status code is received.",
+      "example": "https://www.mysite.com/myEndpoint"
+     },
+     "retry": {
+      "type": "integer",
+      "description": "The maximum number of attempts is defined by the **retry** parameter. If the maximum number of attempts is reached without a successful status code (e.g., 200 OK), the request is considered a final failure. A time interval is often introduced between attempts to avoid overloading the server. This interval may increase exponentially with each attempt to reduce the impact on an overloaded server. The **retry** parameter is configured to retry the request only in case of specific status codes, typically those indicating temporary errors (e.g., 502, 503) or network issues.",
+      "example": 3,
+      "maximum": 5,
+      "minimum": 0,
+      "default": 0
+     },
+     "headers": {
+      "type": "object",
+      "properties": {
+       "key": {
+        "type": "string"
+       }
+      },
+      "description": "A collection of HTTP headers to be sent with the request. Each header is defined as a key-value pair. Headers can be used for various purposes, including authentication, content negotiation, and custom metadata. Each key is limited to 256 characters, each value must be a string, and the serialized headers object must not exceed 256 bytes in total. These headers are sent as real HTTP headers of the callback request.",
+      "example": {
+       "session_id": "9834r5fh589494"
+      }
+     },
+     "custom": {
+      "type": "object",
+      "description": "This object can be populated with any additional data you wish to include in the callback response. This data will be accessible within the **custom** parameter of the callback function. You can use this to store and retrieve any relevant information that you need for your application.",
+      "example": {
+       "my_custom_id": "123456789"
+      }
+     }
+    },
+    "required": [
+     "url"
+    ]
+   },
+   "ErrorResponse": {
+    "type": "object",
+    "properties": {
+     "success": {
+      "type": "boolean",
+      "example": false
+     },
+     "message": {
+      "type": "string",
+      "description": "A description of the error."
+     },
+     "error": {
+      "type": "number",
+      "description": "Internal error code (the same value as `code`)."
+     },
+     "code": {
+      "type": "number",
+      "description": "Internal error code, as returned by openapi.com."
+     },
+     "data": {
+      "nullable": true,
+      "example": null
+     }
+    }
+   },
+   "MessageOptions": {
+    "type": "object",
+    "properties": {
+     "dryRun": {
+      "type": "boolean",
+      "description": "If set to **true**, the request is validated and calculated, but the message is not actually sent.",
+      "default": false
+     },
+     "failOnMultipleMessages": {
+      "type": "boolean",
+      "description": "If set to **true**, the request will fail if the message text exceeds the length of a single SMS part.",
+      "default": false
+     }
+    }
+   },
+   "MessageResponse": {
+    "$ref": "#/components/schemas/BaseMessageResponse"
+   },
+   "OTPMessageResponse": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/BaseMessageResponse"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "isOtp": {
+        "type": "boolean",
+        "description": "Indicates if the message is an OTP."
+       },
+       "otp": {
+        "type": "string",
+        "description": "The generated OTP code (only present for OTP requests).",
+        "example": "5F8A2"
+       },
+       "otpOptions": {
+        "$ref": "#/components/schemas/OTPOptions"
+       }
+      }
+     }
+    ]
+   },
+   "OTPOptions": {
+    "type": "object",
+    "description": "Configuration used for the OTP generation.",
+    "properties": {
+     "length": {
+      "type": "integer",
+      "description": "Length of the OTP code.",
+      "example": 5
+     },
+     "alphanumeric": {
+      "type": "boolean",
+      "description": "If the code is alphanumeric.",
+      "example": false
+     },
+     "cacheSeconds": {
+      "type": "integer",
+      "description": "Cache duration for the OTP.",
+      "example": 300
+     },
+     "antiPumping": {
+      "type": "boolean",
+      "description": "If the SMS pumping protection was enabled.",
+      "example": false
+     }
+    }
+   },
+   "SendMessageRequest": {
+    "type": "object",
+    "description": "Request body for sending a new SMS message.",
+    "required": [
+     "sender",
+     "recipient",
+     "message"
+    ],
+    "properties": {
+     "sender": {
+      "type": "string",
+      "description": "The message sender. Must be a sender already registered via POST /senders and APPROVED for the destination country. Sending with an unregistered or unapproved sender is rejected.",
+      "minLength": 3,
+      "maxLength": 11,
+      "example": "MyBrand"
+     },
+     "recipient": {
+      "type": "string",
+      "description": "The recipient's number in international E.164 format.",
+      "example": "+393331234567"
+     },
+     "message": {
+      "type": "string",
+      "description": "The text of the message to be sent. Segmentation is handled automatically. GSM-7 encoding allows up to 160 characters per part (153 if multi-part), while UCS-2 allows up to 70 characters (67 if multi-part).",
+      "example": "Hello! This is a test message."
+     },
+     "options": {
+      "$ref": "#/components/schemas/MessageOptions"
+     },
+     "callback": {
+      "$ref": "#/components/schemas/CallbackOptions"
+     }
+    }
+   },
+   "SendOTPRequest": {
+    "type": "object",
+    "description": "Request body for sending an OTP verification message.",
+    "required": [
+     "recipient"
+    ],
+    "properties": {
+     "recipient": {
+      "type": "string",
+      "description": "The recipient's number in international E.164 format.",
+      "example": "+393331234567"
+     },
+     "alphanumeric": {
+      "type": "boolean",
+      "description": "If set to **true**, the generated OTP will be alphanumeric. If **false** (default), it will be purely numeric.",
+      "default": false
+     },
+     "length": {
+      "type": "integer",
+      "description": "The length of the OTP code (min 4, max 10).",
+      "minimum": 4,
+      "maximum": 10,
+      "default": 5
+     },
+     "cacheSeconds": {
+      "type": "integer",
+      "description": "The number of seconds within which the same OTP code will be reused for the same recipient (max 600).",
+      "minimum": 0,
+      "maximum": 600,
+      "default": 0
+     },
+     "antiPumping": {
+      "type": "boolean",
+      "description": "If set to **true**, OTPs to countries considered at high risk of SMS pumping fraud (artificially inflated traffic generated by bots to collect termination fees) are blocked before sending and are not charged. If **false** (default), OTPs are sent to all countries.\n\nCurrently blocked countries:\n\n- **AF** (Afghanistan, +93)\n- **AO** (Angola, +244)\n- **AZ** (Azerbaijan, +994)\n- **BD** (Bangladesh, +880)\n- **BF** (Burkina Faso, +226)\n- **BY** (Belarus, +375)\n- **DZ** (Algeria, +213)\n- **EG** (Egypt, +20)\n- **GE** (Georgia, +995)\n- **GM** (Gambia, +220)\n- **IL** (Israel, +972)\n- **KG** (Kyrgyzstan, +996)\n- **KH** (Cambodia, +855)\n- **KZ** (Kazakhstan, +7)\n- **LY** (Libya, +218)\n- **MM** (Myanmar, +95)\n- **MY** (Malaysia, +60)\n- **NG** (Nigeria, +234)\n- **PK** (Pakistan, +92)\n- **PS** (Palestine, +970)\n- **RW** (Rwanda, +250)\n- **SD** (Sudan, +249)\n- **SN** (Senegal, +221)\n- **SO** (Somalia, +252)\n- **SS** (South Sudan, +211)\n- **SY** (Syria, +963)\n- **TJ** (Tajikistan, +992)\n- **TL** (Timor-Leste, +670)\n- **TM** (Turkmenistan, +993)\n- **TN** (Tunisia, +216)\n- **TZ** (Tanzania, +255)\n- **UZ** (Uzbekistan, +998)\n- **YE** (Yemen, +967)\n- **ZW** (Zimbabwe, +263)",
+      "default": false
+     },
+     "options": {
+      "$ref": "#/components/schemas/MessageOptions"
+     },
+     "callback": {
+      "$ref": "#/components/schemas/CallbackOptions"
+     }
+    }
+   },
+   "ReceivedMessage": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Unique ID of the received message.",
+      "example": "6762a1f0c3b8e4a9d2f1b0c7"
+     },
+     "sender": {
+      "type": "string",
+      "description": "Phone number (digits, no `+`) or alphanumeric name of the sender.",
+      "example": "393401112233"
+     },
+     "recipient": {
+      "type": "string",
+      "nullable": true,
+      "description": "The SIM that received it: its name, or its number without the country code; null if unknown."
+     },
+     "message": {
+      "type": "string",
+      "description": "Text of the message, with all parts joined."
+     },
+     "encoding": {
+      "type": "string",
+      "enum": [
+       "GSM-7",
+       "UCS-2",
+       "8-bit"
+      ]
+     },
+     "messageCount": {
+      "type": "integer",
+      "description": "Number of parts declared by the sender."
+     },
+     "receivedAt": {
+      "type": "string",
+      "description": "Network timestamp of the first part, UTC."
+     }
+    }
+   }
+  },
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ }
+}

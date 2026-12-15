@@ -1,0 +1,13 @@
+# Chiavette del gateway SMS: ModemManager non deve usarle.
+# Se ModemManager apre la porta manda comandi AT suoi, che si mescolano a quelli del
+# gateway. Questa regola gli dice di ignorare le due chiavette provate (specifica,
+# paragrafo 9), in modalità modem. Il passaggio da CD-ROM a modem lo fa usb_modeswitch.
+#
+# Installazione:
+#   sudo cp deploy/99-smsgw-modem.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger
+
+# ZTE K3806-Z
+ATTRS{idVendor}=="19d2", ATTRS{idProduct}=="1015", ENV{ID_MM_DEVICE_IGNORE}="1"
+# Huawei
+ATTRS{idVendor}=="12d1", ATTRS{idProduct}=="14ae", ENV{ID_MM_DEVICE_IGNORE}="1"

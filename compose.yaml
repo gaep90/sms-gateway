@@ -1,0 +1,25 @@
+# smsgw with a real USB modem. Set SMSGW_DEVICE in a .env file next to this file, e.g.:
+#   SMSGW_DEVICE=/dev/serial/by-id/usb-ZTE_..._-if01-port0
+# then: docker compose up -d && docker compose exec smsgw smsgw token add myapp
+services:
+  smsgw:
+    build: .
+    image: smsgw:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"          # local only: publish it through a reverse proxy or a VPN
+    volumes:
+      - smsgw-data:/data
+    devices:
+      - "${SMSGW_DEVICE:?set SMSGW_DEVICE in .env to the modem AT port}:/dev/modem"
+    group_add:
+      - dialout
+    environment:
+      SMSGW_MODEM: /dev/modem
+      SMSGW_DELIVERY_REPORTS: ${SMSGW_DELIVERY_REPORTS:-1}
+      SMSGW_RECEIVE_URL: ${SMSGW_RECEIVE_URL:-}
+      SMSGW_RECEIVE_HEADERS: ${SMSGW_RECEIVE_HEADERS:-}
+      SMSGW_RECEIVE_RETRY: ${SMSGW_RECEIVE_RETRY:-3}
+
+volumes:
+  smsgw-data:

@@ -1,0 +1,364 @@
+{
+  "info": {
+    "name": "smsgw SMS gateway",
+    "description": "Sample requests for the smsgw SMS gateway, which exposes the same REST API as openapi.com SMS v2.\n\nSet these collection variables before you start:\n- baseUrl: address of the gateway, for example http://127.0.0.1:8080 on the gateway host or https://gateway.example.com behind your reverse proxy.\n- token: an access token created with `smsgw token add`.\n- recipient: an Italian mobile number in international format, for example +393331234567.\n\nRequests marked \"dryRun\" validate and return the message without sending anything. \"Send SMS\" sends a real SMS and stores its id in messageId, which \"Get message\" then uses.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "recipient",
+      "value": "+39"
+    },
+    {
+      "key": "messageId",
+      "value": ""
+    },
+    {
+      "key": "receivedId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "List messages",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/messages/?skip=0&limit=10",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "messages",
+            ""
+          ],
+          "query": [
+            {
+              "key": "skip",
+              "value": "0"
+            },
+            {
+              "key": "limit",
+              "value": "10"
+            }
+          ]
+        },
+        "description": "Sent messages, most recent first. When there are no messages the gateway answers 404 with code 1010, as openapi.com does."
+      }
+    },
+    {
+      "name": "Get message",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/messages/{{messageId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "messages",
+            "{{messageId}}"
+          ]
+        },
+        "description": "Status of one message: NEW, PENDING, DELIVERED, UNDELIVERABLE, EXPIRED or REJECTED. messageId is set by \"Send SMS\" and \"OTP: send code\"."
+      }
+    },
+    {
+      "name": "Validate without sending (dryRun)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{\n  \"recipient\": \"{{recipient}}\",\n  \"message\": \"Validation only, nothing is sent\",\n  \"options\": { \"dryRun\": true }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/IT-messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "IT-messages"
+          ]
+        },
+        "description": "Checks the recipient and the text and returns the message as it would be stored, without sending it."
+      }
+    },
+    {
+      "name": "Multipart UCS-2 message (dryRun)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{\n  \"recipient\": \"{{recipient}}\",\n  \"message\": \"Message with an emoji 😀 and ç: it is longer than 70 characters, so it is split into several UCS-2 parts.\",\n  \"options\": { \"dryRun\": true }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/IT-messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "IT-messages"
+          ]
+        },
+        "description": "The response shows encoding UCS-2, charactersCount and messageCount (number of parts)."
+      }
+    },
+    {
+      "name": "Reject multipart message (dryRun)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{\n  \"recipient\": \"{{recipient}}\",\n  \"message\": \"This text is longer than 160 GSM-7 characters: with failOnMultipleMessages the gateway rejects it with code 2031 instead of splitting it into two parts. End of text.\",\n  \"options\": { \"dryRun\": true, \"failOnMultipleMessages\": true }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/IT-messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "IT-messages"
+          ]
+        },
+        "description": "Expected: 422, code 2031."
+      }
+    },
+    {
+      "name": "Send SMS",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "if (body.success && body.data && body.data.id) {",
+              "    pm.collectionVariables.set('messageId', body.data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{\n  \"recipient\": \"{{recipient}}\",\n  \"message\": \"Hello from smsgw\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/IT-messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "IT-messages"
+          ]
+        },
+        "description": "SENDS A REAL SMS to {{recipient}} and stores its id in messageId. Then run \"Get message\" to follow its status."
+      }
+    },
+    {
+      "name": "OTP: generate code (dryRun)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{\n  \"recipient\": \"{{recipient}}\",\n  \"length\": 6,\n  \"options\": {\n    \"dryRun\": true\n  }\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/otp",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "otp"
+          ]
+        },
+        "description": "Generates a code and returns the SMS as it would be sent, without sending it. Add \"alphanumeric\": true for a code made of letters A-Z and digits."
+      }
+    },
+    {
+      "name": "OTP: send code",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          },
+          "raw": "{\n  \"recipient\": \"{{recipient}}\",\n  \"length\": 6,\n  \"cacheSeconds\": 300\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/otp",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "otp"
+          ]
+        },
+        "description": "SENDS A REAL SMS with the code and stores its id in messageId. With cacheSeconds, the same recipient gets the same code for 300 seconds (each request still sends an SMS)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json().data;",
+              "if (data && data.id) { pm.collectionVariables.set('messageId', data.id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List received SMS",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/received-messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "received-messages"
+          ]
+        },
+        "description": "SMS received by the SIM, most recent first (a gateway extension, not part of openapi.com). Accepts skip and limit like GET /messages. Stores the id of the most recent one in receivedId."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const data = pm.response.json().data;",
+              "if (Array.isArray(data) && data.length) { pm.collectionVariables.set('receivedId', data[0].id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get received SMS",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/received-messages/{{receivedId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "received-messages",
+            "{{receivedId}}"
+          ]
+        },
+        "description": "One received SMS. receivedId is set by \"List received SMS\"."
+      }
+    },
+    {
+      "name": "Missing token (401)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/messages/",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "messages",
+            ""
+          ]
+        },
+        "description": "Expected: 401, code 125.18 \"Missing Token\"."
+      }
+    }
+  ]
+}
