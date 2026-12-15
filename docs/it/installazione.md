@@ -134,7 +134,7 @@ Come è configurato il container:
 | Politica di riavvio | `unless-stopped` |
 | Health check | Il servizio HTTP risponde sulla porta 8080 (`docker compose ps` mostra `healthy`) |
 
-Il container entra nel gruppo `dialout` per poter aprire la porta seriale. Sugli host basati su Debian le porte seriali appartengono a `dialout` (GID 20), che corrisponde a quello dell'immagine. Se la tua distribuzione usa un gruppo diverso per le porte seriali (verificalo con `ls -l` sul dispositivo), imposta `group_add` in `compose.yaml` con il GID numerico di quel gruppo.
+Il container entra nel gruppo che possiede la porta seriale sull'host, così può aprirla. Il predefinito è il GID 20, `dialout` su Debian, Ubuntu e Raspberry Pi OS. Se la tua distribuzione usa un altro gruppo (Fedora: `dialout` è 18; Arch: `uucp`), metti il suo numero in `.env`: `SMSGW_DEVICE_GID=$(stat -c %g /dev/serial/by-id/<nome-porta>)`.
 
 Docker risolve il link `by-id` quando crea il container. Se la chiavetta ricompare con un nodo di dispositivo diverso, per esempio dopo essere stata scollegata, ricrea il container:
 

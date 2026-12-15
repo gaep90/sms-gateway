@@ -116,7 +116,7 @@ Modem ports (`/dev/ttyACM*`, `/dev/ttyUSB*`) belong to the `dialout` group. The 
 | How you run smsgw | What to do |
 |---|---|
 | systemd service from `deploy/` | Nothing: the `smsgw` user is created in `dialout` and the unit sets `SupplementaryGroups=dialout`. |
-| Docker (`compose.yaml`) | Nothing: the container is started with `group_add: dialout`. |
+| Docker (`compose.yaml`) | Nothing on Debian, Ubuntu and Raspberry Pi OS: the container joins GID 20 (`dialout`). Elsewhere set `SMSGW_DEVICE_GID` (see [Configuration](configuration.md)). |
 | Your own user | `sudo usermod -aG dialout $USER`, then log out and back in. |
 
 ### 4. Find the AT port
@@ -255,7 +255,7 @@ smsgw writes its log messages in English. Modem and worker lines come from the `
 |---|---|
 | No `port open` or `modem` lines at all; messages stay `NEW` | `SMSGW_MODEM` is empty. Without it smsgw accepts and queues messages but never sends them. Set it (see [Configuration](configuration.md)). |
 | `modem unavailable: ... could not open port ... No such file or directory` | Wrong path, or the modem is still in CD-ROM mode. Check `lsusb` and `ls -l /dev/serial/by-id/`. |
-| `modem unavailable: ... Permission denied` | The smsgw user is not in the `dialout` group. |
+| `modem unavailable: ... Permission denied` | The smsgw user is not in the `dialout` group. With Docker: `SMSGW_DEVICE_GID` does not match the group of the port (`stat -c %g <port>`). |
 | `modem unavailable: ... Access is denied` (Windows) | Another program, often the vendor's connection manager, holds the COM port. |
 | `modem unavailable: modem does not respond to AT` | The port is not the AT port, or another program is using it. Try the other interfaces and check ModemManager. |
 | With Docker, the container does not start | `SMSGW_DEVICE` is not set in `.env`, or the device does not exist when the container starts. |

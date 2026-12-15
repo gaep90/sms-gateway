@@ -134,7 +134,7 @@ How the container is set up:
 | Restart policy | `unless-stopped` |
 | Health check | The HTTP service answers on port 8080 (`docker compose ps` shows `healthy`) |
 
-The container joins the `dialout` group so it can open the serial port. On Debian-based hosts serial ports belong to `dialout` (GID 20), which matches the image. If your distribution uses a different group for serial ports (check with `ls -l` on the device), set `group_add` in `compose.yaml` to that group's numeric GID.
+The container joins the group that owns the serial port on the host, so it can open it. The default is GID 20, `dialout` on Debian, Ubuntu and Raspberry Pi OS. If your distribution uses another group (Fedora: `dialout` is 18; Arch: `uucp`), set its number in `.env`: `SMSGW_DEVICE_GID=$(stat -c %g /dev/serial/by-id/<port-name>)`.
 
 Docker resolves the `by-id` link when it creates the container. If the modem reappears under a different device node, for example after being unplugged, recreate the container:
 

@@ -13,7 +13,7 @@ services:
     devices:
       - "${SMSGW_DEVICE:?set SMSGW_DEVICE in .env to the modem AT port}:/dev/modem"
     group_add:
-      - dialout
+      - "${SMSGW_DEVICE_GID:-20}"      # group of the AT port on the host: 20 is dialout on Debian/Ubuntu
     environment:
       SMSGW_MODEM: /dev/modem
       SMSGW_DELIVERY_REPORTS: ${SMSGW_DELIVERY_REPORTS:-1}

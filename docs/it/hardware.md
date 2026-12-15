@@ -116,7 +116,7 @@ Le porte delle chiavette (`/dev/ttyACM*`, `/dev/ttyUSB*`) appartengono al gruppo
 | Come esegui smsgw | Cosa fare |
 |---|---|
 | Servizio systemd da `deploy/` | Niente: l'utente `smsgw` viene creato nel gruppo `dialout` e la unit imposta `SupplementaryGroups=dialout`. |
-| Docker (`compose.yaml`) | Niente: il container viene avviato con `group_add: dialout`. |
+| Docker (`compose.yaml`) | Niente su Debian, Ubuntu e Raspberry Pi OS: il container entra nel GID 20 (`dialout`). Altrove imposta `SMSGW_DEVICE_GID` (vedi [Configurazione](configurazione.md)). |
 | Il tuo utente | `sudo usermod -aG dialout $USER`, poi esci e rientra nella sessione. |
 
 ### 4. Trovare la porta AT
@@ -255,7 +255,7 @@ smsgw scrive i messaggi di log in inglese. Le righe relative alla chiavetta e al
 |---|---|
 | Nessuna riga `port open` o `modem`; i messaggi restano `NEW` | `SMSGW_MODEM` è vuota. Senza di essa smsgw accetta i messaggi e li mette in coda, ma non li invia mai. Impostala (vedi [Configurazione](configurazione.md)). |
 | `modem unavailable: ... could not open port ... No such file or directory` | Percorso errato, oppure la chiavetta è ancora in modalità CD-ROM. Controlla `lsusb` e `ls -l /dev/serial/by-id/`. |
-| `modem unavailable: ... Permission denied` | L'utente di smsgw non fa parte del gruppo `dialout`. |
+| `modem unavailable: ... Permission denied` | L'utente di smsgw non fa parte del gruppo `dialout`. Con Docker: `SMSGW_DEVICE_GID` non corrisponde al gruppo della porta (`stat -c %g <porta>`). |
 | `modem unavailable: ... Access is denied` (Windows) | Un altro programma, spesso il software di connessione del produttore, occupa la porta COM. |
 | `modem unavailable: modem does not respond to AT` | La porta non è quella AT, oppure un altro programma la sta usando. Prova le altre interfacce e controlla ModemManager. |
 | Con Docker, il container non si avvia | `SMSGW_DEVICE` non è impostata in `.env`, oppure il dispositivo non esiste quando il container parte. |

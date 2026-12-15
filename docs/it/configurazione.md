@@ -48,6 +48,7 @@ SMSGW_RECEIVE_HEADERS='{"Authorization": "Bearer <secret>"}'
 | Variabile in `.env` | Effetto |
 |---|---|
 | `SMSGW_DEVICE` | Percorso sull'host della porta AT del modem, mappato su `/dev/modem` nel container. Obbligatoria. |
+| `SMSGW_DEVICE_GID` | Gruppo numerico della porta AT sull'host, assegnato al container perché possa aprirla. Predefinito `20` (`dialout` su Debian, Ubuntu e Raspberry Pi OS). Si ricava con `stat -c %g <porta>`. |
 | `SMSGW_DELIVERY_REPORTS` | Come sopra. |
 | `SMSGW_RECEIVE_URL` | Come sopra. |
 | `SMSGW_RECEIVE_HEADERS` | Come sopra. |
