@@ -84,7 +84,7 @@ class Notifier:
     def __init__(self, settings: Settings, *, post: Callable[..., int] = post_json,
                  clock: Callable[[], datetime] | None = None):
         if not settings.receive_url:
-            raise ValueError("serve SMSGW_RECEIVE_URL")
+            raise ValueError("SMSGW_RECEIVE_URL is required")
         self.settings = settings
         self._post = post
         self._clock = clock or (lambda: datetime.now(timezone.utc))
@@ -114,7 +114,7 @@ class Notifier:
         if self._thread is not None:
             self._thread.join(timeout)
             if self._thread.is_alive():
-                log.warning("il thread delle callback non si è fermato entro %.0f s", timeout)
+                log.warning("callback thread did not stop within %.0f s", timeout)
             self._thread = None
 
     def wake(self) -> None:
@@ -126,7 +126,7 @@ class Notifier:
                 try:
                     worked = self.step()
                 except Exception:  # noqa: BLE001 - il thread non deve morire
-                    log.exception("errore nell'invio delle callback")
+                    log.exception("error sending callbacks")
                     worked = False
                 if not worked:
                     self._wake.wait(self.idle_wait)
@@ -163,7 +163,7 @@ class Notifier:
             if not isinstance(status, int) or not 200 <= status < 300:
                 error = f"HTTP {status}"
         except _Deadline:
-            error = f"nessuna risposta entro {TIMEOUT:.0f} s"
+            error = f"no response within {TIMEOUT:.0f} s"
         except Exception as exc:  # noqa: BLE001 - rete, TLS, HTTP malformato, URL: tutti tentativi falliti
             error = _describe(exc)
         if self._stop.is_set() and error is not None:
@@ -174,13 +174,13 @@ class Notifier:
                 "UPDATE received_messages SET callback_state = 'DONE', callback_attempts = ?,"
                 " callback_next_at = NULL, callback_error = NULL WHERE id = ?",
                 (attempts, row["id"]))
-            log.info("callback dell'SMS ricevuto %s inviata", row["id"])
+            log.info("callback for received SMS %s sent", row["id"])
         elif attempts > self.settings.receive_retry:
             self.conn.execute(
                 "UPDATE received_messages SET callback_state = 'FAILED', callback_attempts = ?,"
                 " callback_next_at = NULL, callback_error = ? WHERE id = ?",
                 (attempts, error, row["id"]))
-            log.warning("callback dell'SMS ricevuto %s fallita dopo %d tentativi: %s", row["id"], attempts, error)
+            log.warning("callback for received SMS %s failed after %d attempts: %s", row["id"], attempts, error)
         else:
             wait = min(RETRY_BASE * 2 ** (attempts - 1), RETRY_MAX)
             next_at = timefmt.format(self._clock() + timedelta(seconds=wait))
@@ -188,7 +188,7 @@ class Notifier:
                 "UPDATE received_messages SET callback_attempts = ?, callback_next_at = ?,"
                 " callback_error = ? WHERE id = ?",
                 (attempts, next_at, error, row["id"]))
-            log.warning("callback dell'SMS ricevuto %s non riuscita (%s): nuovo tentativo alle %s",
+            log.warning("callback for received SMS %s failed (%s): retrying at %s",
                         row["id"], error, next_at)
         return True
 

@@ -658,16 +658,19 @@ class _Handler(socketserver.BaseRequestHandler):
         modem: SimulatedModem = self.server.modem  # type: ignore[attr-defined]
         channel = modem.open_channel()   # ogni connessione è una porta a sé
         sock: socket.socket = self.request
-        while True:
-            ready, _, _ = select.select([sock], [], [], 0.05)
-            if ready:
-                data = sock.recv(4096)
-                if not data:
-                    return
-                channel.feed(data)
-            out = channel.read_output()
-            if out:
-                sock.sendall(out)
+        try:
+            while True:
+                ready, _, _ = select.select([sock], [], [], 0.05)
+                if ready:
+                    data = sock.recv(4096)
+                    if not data:
+                        return
+                    channel.feed(data)
+                out = channel.read_output()
+                if out:
+                    sock.sendall(out)
+        except ConnectionError:   # il client se n'è andato senza chiudere (Windows: WinError 10054)
+            return
 
 
 class _Server(socketserver.ThreadingTCPServer):

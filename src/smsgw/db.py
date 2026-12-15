@@ -230,7 +230,7 @@ def migrate(conn: sqlite3.Connection) -> int:
             current = conn.execute("PRAGMA user_version").fetchone()[0]
             if current > SCHEMA_VERSION:
                 raise RuntimeError(
-                    f"Il database è alla versione {current}, più recente di questo programma ({SCHEMA_VERSION})."
+                    f"The database is at version {current}, newer than this program ({SCHEMA_VERSION})."
                 )
             if current == SCHEMA_VERSION:
                 conn.execute("COMMIT")
@@ -256,5 +256,5 @@ def _split_sql(script: str) -> list[str]:
                 statements.append(buffer.strip())
             buffer = ""
     if buffer.strip():
-        raise ValueError(f"Istruzione SQL incompleta: {buffer.strip()[:80]}")
+        raise ValueError(f"Incomplete SQL statement: {buffer.strip()[:80]}")
     return statements

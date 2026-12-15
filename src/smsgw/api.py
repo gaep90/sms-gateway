@@ -25,7 +25,7 @@ MAX_BODY = 2 * 1024 * 1024
 
 
 def _reject_constant(name: str):
-    raise ValueError(f"costante JSON non valida: {name}")
+    raise ValueError(f"invalid JSON constant: {name}")
 
 
 def _too_large() -> errors.ApiError:

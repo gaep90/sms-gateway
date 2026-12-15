@@ -148,7 +148,7 @@ class Worker:
         if self._thread is not None:
             self._thread.join(timeout)
             if self._thread.is_alive():
-                log.warning("il lavoratore non si è fermato entro %.0f s", timeout)
+                log.warning("worker did not stop within %.0f s", timeout)
             self._thread = None
 
     def wake(self) -> None:
@@ -175,10 +175,10 @@ class Worker:
                 except (OSError, AtError, ModemError) as exc:
                     # OSError comprende serial.SerialException: chiavetta staccata
                     if not self._stop.is_set():
-                        log.warning("chiavetta non disponibile: %s; nuovo tentativo tra %.0f s", exc, delay)
+                        log.warning("modem unavailable: %s; retrying in %.0f s", exc, delay)
                 except Exception:  # noqa: BLE001 - il thread non deve morire
                     if not self._stop.is_set():
-                        log.exception("errore del lavoratore; nuovo tentativo tra %.0f s", delay)
+                        log.exception("worker error; retrying in %.0f s", delay)
                 finally:
                     self.disconnect()
                 self._pause(delay)
@@ -202,10 +202,10 @@ class Worker:
         self._next_sim_refresh = time.monotonic() + self.sim_refresh_interval
         self._next_inbox = 0.0          # SMS già sulla SIM: si importano subito
         # _pause_until non si azzera: dopo un errore la pausa vale anche alla riapertura
-        log.info("SIM %s %s (IMSI %s, nome %s, numero %s)", sim.id, "nuova" if new else "nota",
+        log.info("SIM %s %s (IMSI %s, name %s, number %s)", sim.id, "new" if new else "known",
                  info.imsi, sim.name, sim.msisdn)
         if self.settings.delivery_reports and not modem.delivery_reports_enabled:
-            log.warning("rapporti di consegna non disponibili: i messaggi resteranno PENDING fino alla scadenza")
+            log.warning("delivery reports unavailable: messages will stay PENDING until they expire")
         return sim
 
     def disconnect(self) -> None:
@@ -256,7 +256,7 @@ class Worker:
             (self._now(), cutoff),
         )
         if cur.rowcount:
-            log.info("%d messaggi scaduti (più di 48 ore senza esito)", cur.rowcount)
+            log.info("%d messages expired (no outcome after 48 hours)", cur.rowcount)
         return cur.rowcount
 
     # --- dettagli -------------------------------------------------------------------
@@ -273,7 +273,7 @@ class Worker:
 
     def _require_modem(self) -> Modem:
         if self._modem is None:
-            raise ModemError("chiavetta non aperta")
+            raise ModemError("modem not open")
         return self._modem
 
     def _pause(self, seconds: float) -> None:
@@ -293,7 +293,7 @@ class Worker:
             try:
                 self.expire()
             except sqlite3.Error:
-                log.exception("scadenza dei messaggi non riuscita")
+                log.exception("message expiry failed")
 
     def _refresh_sim(self) -> None:
         current = self.current_sim()
@@ -311,9 +311,9 @@ class Worker:
         registered = stat is None or stat in _REGISTERED
         if registered != self._registered:
             if registered:
-                log.info("chiavetta registrata in rete (+CREG stat %s)", stat)
+                log.info("modem registered on the network (+CREG stat %s)", stat)
             else:
-                log.warning("chiavetta non registrata in rete (+CREG stat %s): invii sospesi", stat)
+                log.warning("modem not registered on the network (+CREG stat %s): sending paused", stat)
         self._registered = registered
 
     # --- invio ------------------------------------------------------------------------
@@ -351,10 +351,10 @@ class Worker:
         if interrupted:
             attempts += 1
             self.conn.execute("UPDATE messages SET attempts = ? WHERE id = ?", (attempts, message_id))
-            log.warning("messaggio %s: invio precedente interrotto, la parte può essere già partita"
-                        " (tentativo %d di %d)", message_id, attempts, MAX_ATTEMPTS)
+            log.warning("message %s: previous send interrupted, the part may already have been sent"
+                        " (attempt %d of %d)", message_id, attempts, MAX_ATTEMPTS)
         if attempts >= MAX_ATTEMPTS:
-            self._fail(message_id, sim, f"{attempts} tentativi interrotti: rinuncio per non ripetere le parti")
+            self._fail(message_id, sim, f"{attempts} interrupted attempts: giving up to avoid resending parts")
             return True
 
         parts = self.conn.execute(
@@ -367,7 +367,7 @@ class Worker:
                 pdus = build_submit_pdus(row["recipient"], row["message"], row["encoding"],
                                          status_report=report, concat_ref=random.randrange(256))
             except ValueError as exc:
-                self._fail(message_id, sim, f"PDU non costruibile: {exc}", state="REJECTED")
+                self._fail(message_id, sim, f"cannot build PDU: {exc}", state="REJECTED")
                 return True
             # Tutte le parti prima di inviarne una: un tentativo interrotto riprende da
             # quella mancante con lo stesso PDU (stesso riferimento di concatenazione)
@@ -425,7 +425,7 @@ class Worker:
                     self.conn.execute("UPDATE messages SET attempts = attempts + 1 WHERE id = ?", (message_id,))
             self._pause_until = time.monotonic() + self.retry_wait
             self._next_registration = 0.0
-            log.warning("messaggio %s: %s; resta in coda, invii sospesi per %.0f s", message_id, exc, self.retry_wait)
+            log.warning("message %s: %s; kept in queue, sending paused for %.0f s", message_id, exc, self.retry_wait)
             if exc.kind == "TIMEOUT":
                 raise           # la chiavetta non risponde: va riaperta
             return True
@@ -443,13 +443,13 @@ class Worker:
             " updated_at = ? WHERE id = ? AND state = 'NEW'",
             (now, sim.id, _sim_sender(sim), now, message_id),
         )
-        log.info("messaggio %s inviato in %d parti", message_id, len(parts))
+        log.info("message %s sent in %d parts", message_id, len(parts))
         # Rapporti arrivati mentre il messaggio era ancora NEW (tentativi precedenti)
         self._settle(message_id)
         return True
 
     def _fail(self, message_id: str, sim: SimRef, error: str, *, state: str = "UNDELIVERABLE") -> None:
-        log.warning("messaggio %s %s: %s", message_id, state, error)
+        log.warning("message %s %s: %s", message_id, state, error)
         now = self._now()
         self.conn.execute(
             "UPDATE messages SET state = ?, error = ?, sim_id = COALESCE(sim_id, ?),"
@@ -474,7 +474,7 @@ class Worker:
         elif urc.name == "+CMT" and urc.pdu:
             self._incoming.append(urc.pdu)
         else:
-            log.debug("notifica ignorata: %s %s", urc.name, urc.args)
+            log.debug("ignored URC: %s %s", urc.name, urc.args)
 
     def _handle_reports(self) -> None:
         while self._reports:
@@ -482,7 +482,7 @@ class Worker:
             try:
                 self._apply_report(pdu)
             except ValueError as exc:
-                log.warning("rapporto di consegna illeggibile (%s): %s", exc, pdu)
+                log.warning("unreadable delivery report (%s): %s", exc, pdu)
 
     def _apply_report(self, pdu_hex: str) -> None:
         report = parse_status_report(pdu_hex)
@@ -503,7 +503,7 @@ class Worker:
             (report.mr, sim.id, digits, digits, digits),
         ).fetchone()
         if row is None:
-            log.info("rapporto senza parte corrispondente: mr %d, destinatario %s, TP-ST 0x%02X",
+            log.info("delivery report with no matching part: mr %d, recipient %s, TP-ST 0x%02X",
                      report.mr, digits, report.status)
             return
         outcome = report_outcome(report.status)
@@ -513,7 +513,7 @@ class Worker:
             " WHERE message_id = ? AND part_no = ?",
             (report.status, when, outcome, row["message_id"], row["part_no"]),
         )
-        log.info("messaggio %s parte %d: rapporto TP-ST 0x%02X (%s)",
+        log.info("message %s part %d: delivery report TP-ST 0x%02X (%s)",
                  row["message_id"], row["part_no"], report.status, outcome)
         self._settle(row["message_id"], report.status)
 
@@ -531,7 +531,7 @@ class Worker:
             self.conn.execute(
                 "UPDATE messages SET state = 'UNDELIVERABLE', error = ?, updated_at = ?"
                 " WHERE id = ? AND state = 'PENDING'",
-                (f"rapporto di consegna: TP-ST 0x{status:02X}", now, message_id),
+                (f"delivery report: TP-ST 0x{status:02X}", now, message_id),
             )
         elif parts and states == {"DELIVERED"}:
             delivered_at = max(p["status_at"] for p in parts)
@@ -585,8 +585,8 @@ class Worker:
             key = memory or ""
             if key not in self._memory_warned:      # una volta, non a ogni lettura
                 self._memory_warned.add(key)
-                log.warning("lettura degli SMS ricevuti%s non riuscita: %s",
-                            f" (memoria {memory})" if memory else "", exc)
+                log.warning("reading received SMS%s failed: %s",
+                            f" (memory {memory})" if memory else "", exc)
             return None
         self._memory_warned.discard(memory or "")
         found = 0
@@ -602,7 +602,7 @@ class Worker:
                 if exc.kind == "TIMEOUT":
                     raise
                 # Resta sulla SIM: alla prossima lettura il PDU risulta già salvato
-                log.warning("SMS %d salvato ma non cancellato dalla SIM: %s", sms.index, exc)
+                log.warning("SMS %d saved but not deleted from the SIM: %s", sms.index, exc)
         return found
 
     @staticmethod
@@ -612,7 +612,7 @@ class Worker:
         except AtError as exc:
             if exc.kind == "TIMEOUT":
                 raise
-            log.warning("memoria di lettura degli SMS non ripristinata: %s", exc)
+            log.warning("SMS read memory not restored: %s", exc)
 
     def _store(self, sim: SimRef, pdu_hex: str, now: str, *, on_sim: bool = True) -> bool:
         """Salva un PDU ricevuto, o in quarantena se illeggibile.
@@ -628,12 +628,12 @@ class Worker:
                 self._apply_report(pdu_hex)
                 return True
             if kind != 0:
-                raise ValueError(f"tipo di messaggio {kind} inatteso")
+                raise ValueError(f"unexpected message type {kind}")
             received.store_part(self.conn, sim.id, pdu_hex, now)
             return True
         except ValueError as exc:
             new = received.quarantine(self.conn, sim.id, pdu_hex, str(exc), now,
                                       source="SIM" if on_sim else "CMT")
             if new:
-                log.warning("SMS ricevuto illeggibile (%s), messo in quarantena: %r", exc, pdu_hex)
+                log.warning("unreadable received SMS (%s), quarantined: %r", exc, pdu_hex)
             return not new if on_sim else True

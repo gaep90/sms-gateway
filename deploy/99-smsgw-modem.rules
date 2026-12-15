@@ -1,9 +1,9 @@
-# Chiavette del gateway SMS: ModemManager non deve usarle.
-# Se ModemManager apre la porta manda comandi AT suoi, che si mescolano a quelli del
-# gateway. Questa regola gli dice di ignorare le due chiavette provate (specifica,
-# paragrafo 9), in modalità modem. Il passaggio da CD-ROM a modem lo fa usb_modeswitch.
+# SMS gateway modems: ModemManager must not use them.
+# If ModemManager opens the port it sends its own AT commands, which mix with the
+# gateway's. This rule tells it to ignore the two tested modems (docs/hardware.md)
+# in modem mode. usb_modeswitch switches them from CD-ROM to modem mode.
 #
-# Installazione:
+# Installation:
 #   sudo cp deploy/99-smsgw-modem.rules /etc/udev/rules.d/
 #   sudo udevadm control --reload && sudo udevadm trigger
 

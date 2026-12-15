@@ -1,11 +1,11 @@
-"""Ponte porta seriale → TCP, per provare una chiavetta vera da un'altra macchina.
+"""Serial port to TCP bridge, to use a real modem from another machine.
 
-Serve quando la chiavetta è collegata a WSL (o a un'altra macchina Linux) e il gateway
-gira altrove: il gateway la apre con SMSGW_MODEM=socket://<host>:<porta>.
-Una connessione alla volta, senza autenticazione: chi raggiunge la porta comanda la
-chiavetta (invia SMS, legge la SIM). Per questo ascolta solo su 127.0.0.1; per usarlo da
-un'altra macchina meglio un tunnel SSH, oppure --host con un indirizzo di una rete fidata.
-Richiede solo pyserial.
+Useful when the modem is attached to WSL (or another Linux machine) and the gateway
+runs elsewhere: the gateway opens it with SMSGW_MODEM=socket://<host>:<port>.
+One connection at a time, no authentication: whoever reaches the port controls the
+modem (sends SMS, reads the SIM). That is why it listens on 127.0.0.1 only; to use it
+from another machine prefer an SSH tunnel, or --host with an address on a trusted network.
+Requires only pyserial.
 
     python3 tools/serial_bridge.py /dev/ttyACM0 --port 7010
 """
@@ -29,10 +29,10 @@ def main() -> int:
 
     ser = serial.Serial(args.device, args.baudrate, timeout=0)
     with socket.create_server((args.host, args.port)) as server:
-        print(f"{args.device} su tcp://{args.host}:{args.port}", flush=True)
+        print(f"{args.device} on tcp://{args.host}:{args.port}", flush=True)
         while True:
             conn, peer = server.accept()
-            print(f"connesso {peer}", flush=True)
+            print(f"connected {peer}", flush=True)
             with conn:
                 while True:
                     ready, _, _ = select.select([conn, ser], [], [], 0.5)
@@ -45,7 +45,7 @@ def main() -> int:
                         data = ser.read(4096)
                         if data:
                             conn.sendall(data)
-            print("disconnesso", flush=True)
+            print("disconnected", flush=True)
 
 
 if __name__ == "__main__":

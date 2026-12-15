@@ -67,25 +67,25 @@ def _receive_url(value: str) -> str | None:
         return None
     if any(not 0x21 <= ord(c) <= 0x7E for c in value):
         # http.client rifiuterebbe ogni invio (spazi, DEL, lettere accentate da codificare)
-        raise ValueError("SMSGW_RECEIVE_URL deve avere solo caratteri ASCII stampabili,"
-                         " senza spazi (codificare gli altri con %XX)")
+        raise ValueError("SMSGW_RECEIVE_URL must contain only printable ASCII characters,"
+                         " without spaces (percent-encode the others as %XX)")
     try:
         parts = urlsplit(value)
     except ValueError:
-        raise ValueError("SMSGW_RECEIVE_URL non valido") from None
+        raise ValueError("SMSGW_RECEIVE_URL is not valid") from None
     if parts.scheme not in ("http", "https") or not parts.hostname:
         # Senza il valore: potrebbe contenere un segreto
-        raise ValueError("SMSGW_RECEIVE_URL non valido (serve http:// o https://)")
+        raise ValueError("SMSGW_RECEIVE_URL is not valid (http:// or https:// required)")
     if "@" in parts.netloc:
         # urllib non usa le credenziali nell'URL (e le mette nei messaggi d'errore)
-        raise ValueError("SMSGW_RECEIVE_URL non deve contenere credenziali:"
-                         " usare SMSGW_RECEIVE_HEADERS (es. Authorization)")
+        raise ValueError("SMSGW_RECEIVE_URL must not contain credentials:"
+                         " use SMSGW_RECEIVE_HEADERS (e.g. Authorization)")
     try:
         port = parts.port
     except ValueError:
         port = 0
     if port == 0 and parts.netloc.rpartition("]")[2].count(":"):
-        raise ValueError("SMSGW_RECEIVE_URL ha una porta non valida")
+        raise ValueError("SMSGW_RECEIVE_URL has an invalid port")
     return value
 
 
@@ -100,7 +100,7 @@ def _headers(value: str) -> dict[str, str]:
     if not isinstance(headers, dict) or not all(isinstance(k, str) and isinstance(v, str)
                                                 for k, v in headers.items()):
         # Il valore può contenere un segreto: non si ripete nel messaggio
-        raise ValueError("SMSGW_RECEIVE_HEADERS deve essere un oggetto JSON di stringhe")
+        raise ValueError("SMSGW_RECEIVE_HEADERS must be a JSON object of strings")
     return headers
 
 
@@ -110,5 +110,5 @@ def _retry(value: str) -> int:
     except ValueError:
         retry = -1
     if not 0 <= retry <= 5:
-        raise ValueError(f"SMSGW_RECEIVE_RETRY deve essere tra 0 e 5: {value!r}")
+        raise ValueError(f"SMSGW_RECEIVE_RETRY must be between 0 and 5: {value!r}")
     return retry

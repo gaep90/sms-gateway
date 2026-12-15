@@ -94,33 +94,33 @@ def find(conn: sqlite3.Connection, key: str) -> SimInfo:
         "SELECT * FROM sims WHERE id = ? OR imsi = ? OR iccid = ?", (key, key, key)
     ).fetchall()
     if not rows:
-        raise SimError(f"Nessuna SIM con id, IMSI o ICCID '{key}'.")
+        raise SimError(f"No SIM with id, IMSI or ICCID '{key}'.")
     if len(rows) > 1:
-        raise SimError(f"'{key}' corrisponde a più SIM: usare l'id.")
+        raise SimError(f"'{key}' matches more than one SIM: use the id.")
     return _info(rows[0])
 
 
 def set_name(conn: sqlite3.Connection, key: str, name: str) -> SimInfo:
     """Nome usabile in `sender`: 3-11 caratteri, come `sender` nel file ufficiale."""
     if not 3 <= len(name) <= 11 or name != name.strip():
-        raise SimError("Nome non valido: da 3 a 11 caratteri, senza spazi all'inizio o alla fine.")
+        raise SimError("Invalid name: 3 to 11 characters, without leading or trailing spaces.")
     sim = find(conn, key)
     try:
         conn.execute("UPDATE sims SET name = ?, updated_at = ? WHERE id = ?",
                      (name, timefmt.now(), sim.id))
     except sqlite3.IntegrityError:
-        raise SimError(f"Il nome '{name}' è già usato da un'altra SIM.") from None
+        raise SimError(f"The name '{name}' is already used by another SIM.") from None
     return find(conn, sim.id)
 
 
 def set_number(conn: sqlite3.Connection, key: str, number: str) -> SimInfo:
     """Numero della SIM scritto senza +39 (come in `sender`); si salva come "39" + numero."""
     if not _IT_MOBILE.match(number):
-        raise SimError("Numero non valido: un cellulare italiano senza +39, es. 3331234567.")
+        raise SimError("Invalid number: an Italian mobile number without +39, e.g. 3331234567.")
     sim = find(conn, key)
     try:
         conn.execute("UPDATE sims SET msisdn = ?, updated_at = ? WHERE id = ?",
                      (IT_PREFIX + number, timefmt.now(), sim.id))
     except sqlite3.IntegrityError:
-        raise SimError(f"Il numero {number} è già di un'altra SIM.") from None
+        raise SimError(f"The number {number} already belongs to another SIM.") from None
     return find(conn, sim.id)

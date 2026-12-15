@@ -129,7 +129,7 @@ def message_type(pdu_hex: str) -> int:
     try:
         return octets[1 + octets[0]] & 0x03
     except IndexError:
-        raise ValueError("PDU troncato") from None
+        raise ValueError("truncated PDU") from None
 
 
 # --- conteggio come openapi.com ---------------------------------------------
@@ -161,7 +161,7 @@ def analyze(text: str) -> TextInfo:
 def _encode_address(digits: str) -> bytes:
     """TP-DA internazionale: numero di cifre, tipo 0x91, semi-ottetti invertiti (F di riempimento)."""
     if not re.fullmatch(r"\d{1,20}", digits):
-        raise ValueError(f"numero non valido per TP-DA: {digits!r}")
+        raise ValueError(f"invalid number for TP-DA: {digits!r}")
     padded = digits + ("F" if len(digits) % 2 else "")
     swapped = "".join(padded[i + 1] + padded[i] for i in range(0, len(padded), 2))
     return bytes([len(digits), _TOA_INTERNATIONAL]) + bytes.fromhex(swapped)
@@ -176,7 +176,7 @@ def _gsm7_units(text: str) -> list[tuple[int, ...]]:
         elif ch in _EXT_CODE:
             units.append((_ESCAPE, _EXT_CODE[ch]))
         else:
-            raise ValueError(f"carattere fuori dall'alfabeto GSM 03.38: {ch!r}")
+            raise ValueError(f"character outside the GSM 03.38 alphabet: {ch!r}")
     return units
 
 
@@ -225,12 +225,12 @@ def build_submit_pdus(recipient_digits: str, text: str, encoding: str, *,
         units = _ucs2_units(text)
         single, part = _UD_MAX, _UCS2_PART_OCTETS
     else:
-        raise ValueError(f"codifica sconosciuta: {encoding!r}")
+        raise ValueError(f"unknown encoding: {encoding!r}")
 
     chunks = [units] if sum(len(u) for u in units) <= single else _split(units, part)
     total = len(chunks)
     if total > 255:
-        raise ValueError(f"testo troppo lungo: {total} parti (massimo 255)")
+        raise ValueError(f"text too long: {total} parts (maximum 255)")
 
     first = _MTI_SUBMIT | _VPF_RELATIVE | (_SRR if status_report else 0) | (_UDHI if total > 1 else 0)
     head = bytes([first, 0x00]) + address + bytes([0x00, _DCS[encoding], _VALIDITY_48H])
@@ -294,7 +294,7 @@ def _parse_timestamp(ts: bytes) -> str | None:
     def bcd(octet: int) -> int:
         low, high = octet & 0x0F, octet >> 4
         if low > 9 or high > 9:
-            raise ValueError("semi-ottetto non decimale")
+            raise ValueError("non-decimal semi-octet")
         return low * 10 + high
 
     try:
@@ -322,7 +322,7 @@ def parse_status_report(pdu_hex: str) -> StatusReport:
         pos = 1 + octets[0]                  # salta la parte SMSC
         first = octets[pos]
         if first & 0x03 != 0x02:
-            raise ValueError("il PDU non è un SMS-STATUS-REPORT")
+            raise ValueError("PDU is not an SMS-STATUS-REPORT")
         mr = octets[pos + 1]
         ra_len, toa = octets[pos + 2], octets[pos + 3]
         ra_end = pos + 4 + (ra_len + 1) // 2
@@ -330,7 +330,7 @@ def parse_status_report(pdu_hex: str) -> StatusReport:
         dt = octets[ra_end + 7:ra_end + 14]  # dopo TP-SCTS
         status = octets[ra_end + 14]
     except IndexError:
-        raise ValueError("PDU di rapporto troncato") from None
+        raise ValueError("truncated status report PDU") from None
     return StatusReport(
         mr=mr,
         recipient_digits=_decode_address(ra_len, toa, raw_ra),
@@ -359,7 +359,7 @@ def _octets(pdu_hex: str) -> bytes:
     try:
         return bytes.fromhex(pdu_hex.strip())
     except ValueError:
-        raise ValueError("PDU non esadecimale") from None
+        raise ValueError("PDU is not hexadecimal") from None
 
 
 def _alphabet(dcs: int) -> str:
@@ -423,7 +423,7 @@ def parse_deliver(pdu_hex: str) -> DeliverPdu:
         pos = 1 + octets[0]                          # salta la parte SMSC
         first = octets[pos]
         if first & 0x03 != 0x00:
-            raise ValueError("il PDU non è un SMS-DELIVER")
+            raise ValueError("PDU is not an SMS-DELIVER")
         oa_len, toa = octets[pos + 1], octets[pos + 2]
         oa_end = pos + 3 + (oa_len + 1) // 2
         raw_oa = octets[pos + 3:oa_end]
@@ -434,13 +434,13 @@ def parse_deliver(pdu_hex: str) -> DeliverPdu:
         if len(scts) < 7:
             raise IndexError
     except IndexError:
-        raise ValueError("PDU di SMS troncato") from None
+        raise ValueError("truncated SMS PDU") from None
 
     encoding = _alphabet(dcs)
     udh = b""
     if first & _UDHI:
         if not ud or len(ud) < 1 + ud[0]:
-            raise ValueError("UDH troncato")
+            raise ValueError("truncated UDH")
         udh = ud[1:1 + ud[0]]
     header_octets = 1 + len(udh) if first & _UDHI else 0
 
@@ -449,14 +449,14 @@ def parse_deliver(pdu_hex: str) -> DeliverPdu:
         fill = (7 - header_bits % 7) % 7
         count = udl - (header_bits + fill) // 7
         if count < 0 or len(ud) * 8 < header_bits + fill + 7 * count:
-            raise ValueError("testo GSM 7 bit troncato")
+            raise ValueError("truncated GSM 7-bit text")
         value = int.from_bytes(ud, "little") >> (header_bits + fill)
         septets = [(value >> (7 * i)) & 0x7F for i in range(count)]
         text = _decode_gsm7(septets)
         payload = b""
     else:
         if len(ud) < udl:
-            raise ValueError("testo troncato")
+            raise ValueError("truncated text")
         payload = bytes(ud[header_octets:udl])
         if encoding == UCS2:
             # Una coppia surrogata può restare a metà tra due parti: si ricompone unendo

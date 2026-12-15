@@ -226,20 +226,20 @@ vcgencmd get_throttled
 | Docker | `docker compose logs -f smsgw` |
 | `smsgw serve` in a terminal | Standard error of the process |
 
-smsgw writes its log messages in Italian. Modem and worker lines come from the `smsgw.modem` and `smsgw.worker` loggers. The table lists the messages you are most likely to look for.
+smsgw writes its log messages in English. Modem and worker lines come from the `smsgw.modem` and `smsgw.worker` loggers. The table lists the messages you are most likely to look for.
 
 | Log message | Meaning |
 |---|---|
-| `porta aperta: <port>` | The serial port was opened. |
-| `chiavetta pronta: <manufacturer> <model> rev <firmware>, IMEI ..., IMSI ...` | The modem answered and the SIM is ready. |
-| `memoria degli SMS: SIM (prima: ...)` | SMS storage switched to the SIM. |
-| `chiavetta registrata in rete (+CREG stat 1)` | Registered on the network: sending is enabled. |
-| `chiavetta non registrata in rete (+CREG stat N): invii sospesi` | Not registered: messages stay queued. |
-| `chiavetta non disponibile: <reason>; nuovo tentativo tra N s` | The modem cannot be used; smsgw closes the port and retries after N seconds. |
-| `messaggio <id> inviato in N parti` | All parts of the message were accepted by the network. |
-| `messaggio <id> parte N: rapporto TP-ST 0x00 (DELIVERED)` | Delivery report received for a part. |
-| `messaggio <id>: <error>; resta in coda, invii sospesi per 30 s` | Temporary error: the message stays queued and sending pauses for 30 seconds. |
-| `rapporti di consegna non disponibili: i messaggi resteranno PENDING fino alla scadenza` | Delivery reports are enabled but the modem refused them. |
+| `port open: <port>` | The serial port was opened. |
+| `modem ready: <manufacturer> <model> rev <firmware>, IMEI ..., IMSI ...` | The modem answered and the SIM is ready. |
+| `SMS storage: SIM (previously: ...)` | SMS storage switched to the SIM. |
+| `modem registered on the network (+CREG stat 1)` | Registered on the network: sending is enabled. |
+| `modem not registered on the network (+CREG stat N): sending paused` | Not registered: messages stay queued. |
+| `modem unavailable: <reason>; retrying in N s` | The modem cannot be used; smsgw closes the port and retries after N seconds. |
+| `message <id> sent in N parts` | All parts of the message were accepted by the network. |
+| `message <id> part N: delivery report TP-ST 0x00 (DELIVERED)` | Delivery report received for a part. |
+| `message <id>: <error>; kept in queue, sending paused for 30 s` | Temporary error: the message stays queued and sending pauses for 30 seconds. |
+| `delivery reports unavailable: messages will stay PENDING until they expire` | Delivery reports are enabled but the modem refused them. |
 
 ### How smsgw recovers
 
@@ -253,16 +253,16 @@ smsgw writes its log messages in Italian. Modem and worker lines come from the `
 
 | Symptom | Cause and fix |
 |---|---|
-| No `porta aperta` or `chiavetta` lines at all; messages stay `NEW` | `SMSGW_MODEM` is empty. Without it smsgw accepts and queues messages but never sends them. Set it (see [Configuration](configuration.md)). |
-| `chiavetta non disponibile: ... could not open port ... No such file or directory` | Wrong path, or the modem is still in CD-ROM mode. Check `lsusb` and `ls -l /dev/serial/by-id/`. |
-| `chiavetta non disponibile: ... Permission denied` | The smsgw user is not in the `dialout` group. |
-| `chiavetta non disponibile: ... Access is denied` (Windows) | Another program, often the vendor's connection manager, holds the COM port. |
-| `chiavetta non disponibile: la chiavetta non risponde ad AT` | The port is not the AT port, or another program is using it. Try the other interfaces and check ModemManager. |
+| No `port open` or `modem` lines at all; messages stay `NEW` | `SMSGW_MODEM` is empty. Without it smsgw accepts and queues messages but never sends them. Set it (see [Configuration](configuration.md)). |
+| `modem unavailable: ... could not open port ... No such file or directory` | Wrong path, or the modem is still in CD-ROM mode. Check `lsusb` and `ls -l /dev/serial/by-id/`. |
+| `modem unavailable: ... Permission denied` | The smsgw user is not in the `dialout` group. |
+| `modem unavailable: ... Access is denied` (Windows) | Another program, often the vendor's connection manager, holds the COM port. |
+| `modem unavailable: modem does not respond to AT` | The port is not the AT port, or another program is using it. Try the other interfaces and check ModemManager. |
 | With Docker, the container does not start | `SMSGW_DEVICE` is not set in `.env`, or the device does not exist when the container starts. |
 
 ### Port busy because of ModemManager
 
-On Linux two programs can open the same serial port at the same time without an error. If ModemManager also uses the modem, smsgw receives answers meant for ModemManager and misses its own. Typical signs are repeated `nessuna risposta in tempo` (no answer in time) or `la chiavetta non risponde ad AT` errors, followed by reconnections, on a modem that answers fine when tested alone.
+On Linux two programs can open the same serial port at the same time without an error. If ModemManager also uses the modem, smsgw receives answers meant for ModemManager and misses its own. Typical signs are repeated `no response in time` or `modem does not respond to AT` errors, followed by reconnections, on a modem that answers fine when tested alone.
 
 Check with `mmcli -L`. If the modem is listed, install or extend the udev rule (see [Keep ModemManager away from the modem](#2-keep-modemmanager-away-from-the-modem)), replug the modem, or disable ModemManager. Also make sure no terminal program (`picocom`, `minicom`, the test script) is still connected to the port.
 
@@ -270,21 +270,21 @@ Check with `mmcli -L`. If the modem is listed, install or extend the udev rule (
 
 | Log message | Cause and fix |
 |---|---|
-| `SIM non pronta: SIM PIN` or `SIM PUK` | The SIM asks for a PIN. Disable it (see [SIM PIN](#sim-pin)). |
-| `SIM assente o non leggibile (...)` | No SIM, SIM inserted the wrong way, or faulty SIM. |
-| `IMSI non leggibile` | The modem does not return the SIM identity. Reseat the SIM and restart. |
-| `chiavetta non registrata in rete (+CREG stat N)` | The modem is not on the network. `0`: not searching; `2`: searching; `3`: registration denied (SIM not active or barred); `4`: unknown. |
+| `SIM not ready: SIM PIN` or `SIM PUK` | The SIM asks for a PIN. Disable it (see [SIM PIN](#sim-pin)). |
+| `SIM missing or unreadable (...)` | No SIM, SIM inserted the wrong way, or faulty SIM. |
+| `IMSI unreadable` | The modem does not return the SIM identity. Reseat the SIM and restart. |
+| `modem not registered on the network (+CREG stat N)` | The modem is not on the network. `0`: not searching; `2`: searching; `3`: registration denied (SIM not active or barred); `4`: unknown. |
 
 If registration fails, check the signal with `AT+CSQ`, move the modem (a short USB extension cable helps), make sure the SIM is active, and check that your operator offers, at that location, a radio technology the modem supports (2G, 3G or 4G).
 
 ### SMS not received
 
-- smsgw reads the SIM memory when it opens the modem, whenever the modem signals a new SMS (`+CMTI`), and in any case every 60 seconds. If the modem refuses notifications, the log shows `la chiavetta rifiuta +CNMI: niente rapporti di consegna, SMS in arrivo letti a intervalli` and SMS are picked up only by the 60-second reading.
+- smsgw reads the SIM memory when it opens the modem, whenever the modem signals a new SMS (`+CMTI`), and in any case every 60 seconds. If the modem refuses notifications, the log shows `modem rejects +CNMI: no delivery reports, incoming SMS polled periodically` and SMS are picked up only by the 60-second reading.
 - Received SMS are deleted from the SIM after they are saved: look for them with `GET /received-messages`, not on the SIM.
-- A message in several parts appears when all its parts have arrived. If some parts are still missing after 24 hours, it appears with the parts received so far and the log shows `messaggio ricevuto ... incompleto: mancano le parti ...`.
-- `lettura degli SMS ricevuti non riuscita: ...` means the modem refused to list its memory. `la chiavetta rifiuta la memoria della SIM` means it refused to store SMS on the SIM; smsgw keeps the modem's current memory and tries again at each reading.
-- `SMS ricevuto illeggibile (...), messo in quarantena` means a message could not be decoded. It is kept apart and removed from the SIM the second time it is read unchanged.
-- `+CMGL: PDU dell'SMS N di lunghezza diversa da quella attesa` means the listing was garbled, usually by a notification arriving in the middle. The SMS is left on the SIM and read again later.
+- A message in several parts appears when all its parts have arrived. If some parts are still missing after 24 hours, it appears with the parts received so far and the log shows `received message ... incomplete: missing parts ...`.
+- `reading received SMS failed: ...` means the modem refused to list its memory. `modem rejects SIM storage` means it refused to store SMS on the SIM; smsgw keeps the modem's current memory and tries again at each reading.
+- `unreadable received SMS (...), quarantined` means a message could not be decoded. It is kept apart and removed from the SIM the second time it is read unchanged.
+- `+CMGL: PDU of SMS N does not match the expected length` means the listing was garbled, usually by a notification arriving in the middle. The SMS is left on the SIM and read again later.
 - If messages are saved but your application is not notified, check the callback settings in [Receiving SMS](receiving.md).
 
 ### Delivery reports missing
@@ -292,14 +292,14 @@ If registration fails, check the signal with `AT+CSQ`, move the modem (a short U
 Without a delivery report a message stays `PENDING` and becomes `EXPIRED` after 48 hours.
 
 - `SMSGW_DELIVERY_REPORTS=0` turns delivery reports off: smsgw does not request them.
-- `rapporti di consegna non disponibili: i messaggi resteranno PENDING fino alla scadenza` or `la chiavetta rifiuta i rapporti di consegna in +CNMI`: the modem does not forward reports. Try another modem.
-- `rapporto senza parte corrispondente: ...`: a report arrived but matches no message sent from this SIM, for example one sent before the database was reset.
+- `delivery reports unavailable: messages will stay PENDING until they expire` or `modem rejects delivery reports in +CNMI`: the modem does not forward reports. Try another modem.
+- `delivery report with no matching part: ...`: a report arrived but matches no message sent from this SIM, for example one sent before the database was reset.
 - A report with a status from `0x00` to `0x02` marks the part as delivered. A status between `0x20` and `0x3F` is temporary: the network is still trying and the message stays `PENDING`. Any other status makes it `UNDELIVERABLE`.
 - Some operators or recipient networks do not return reports. In that case nothing on the modem side can fix it.
 
 ### Modem disconnects
 
-If the log shows `chiavetta non disponibile` right after a send, often followed by `invio precedente interrotto, la parte può essere già partita (tentativo N di 3)` (previous send interrupted, the part may already have been sent), the modem dropped off USB during transmission.
+If the log shows `modem unavailable` right after a send, often followed by `previous send interrupted, the part may already have been sent (attempt N of 3)`, the modem dropped off USB during transmission.
 
 - **Power.** The most likely cause on a Raspberry Pi or a laptop. Use a powered USB hub and check `vcgencmd get_throttled` (see [Power](#power)).
 - **USB passthrough.** Disconnections have been seen with the modem attached to WSL through `usbipd`, and not with the same modem and SIM plugged directly into a Raspberry Pi. Prefer a direct connection.

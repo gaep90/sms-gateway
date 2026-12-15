@@ -78,7 +78,7 @@ SMSGW_DB=/srv/smsgw/smsgw.db SMSGW_MODEM=/dev/ttyACM0 smsgw serve
 
 ## Riferimento della riga di comando
 
-Ogni comando legge `SMSGW_DB` per trovare il database, quindi eseguilo con lo stesso valore usato dal servizio. L'output dei comandi e i messaggi di log sono in italiano.
+Ogni comando legge `SMSGW_DB` per trovare il database, quindi eseguilo con lo stesso valore usato dal servizio. L'output dei comandi e i messaggi di log sono in inglese.
 
 | Comando | Scopo |
 |---|---|

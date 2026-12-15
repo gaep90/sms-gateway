@@ -38,7 +38,7 @@ def _now() -> str:
 def create(conn: sqlite3.Connection, name: str) -> str:
     """Crea un token con questo nome e lo restituisce in chiaro."""
     if not _NAME.match(name):
-        raise TokenError("Nome non valido: 1-64 caratteri tra lettere, cifre, punto, trattino, trattino basso.")
+        raise TokenError("Invalid name: 1-64 characters among letters, digits, dot, hyphen, underscore.")
     token = secrets.token_urlsafe(32)
     try:
         conn.execute(
@@ -46,7 +46,7 @@ def create(conn: sqlite3.Connection, name: str) -> str:
             (name, _hash(token), _now()),
         )
     except sqlite3.IntegrityError:
-        raise TokenError(f"Esiste già un token con nome '{name}'.") from None
+        raise TokenError(f"A token named '{name}' already exists.") from None
     return token
 
 
@@ -61,7 +61,7 @@ def revoke(conn: sqlite3.Connection, name: str) -> None:
         (_now(), name),
     )
     if cur.rowcount == 0:
-        raise TokenError(f"Nessun token attivo con nome '{name}'.")
+        raise TokenError(f"No active token named '{name}'.")
 
 
 def verify(conn: sqlite3.Connection, token: str) -> str | None:

@@ -121,7 +121,7 @@ def assemble(conn: sqlite3.Connection, sim: SimRef, now: datetime, *, callback: 
             created.append(_create(conn, sim, ordered, bucket.ids, total, now, callback))
             if not complete:
                 missing = sorted(set(range(1, total + 1)) - set(by_number))
-                log.warning("messaggio ricevuto %s da %r incompleto: mancano le parti %s",
+                log.warning("received message %s from %r incomplete: missing parts %s",
                             created[-1], group[0]["sender"], missing)
     return created
 
@@ -194,7 +194,7 @@ def _create(conn: sqlite3.Connection, sim: SimRef, ordered: list[sqlite3.Row], p
     except BaseException:
         conn.execute("ROLLBACK")
         raise
-    log.info("SMS ricevuto %s da %r su SIM %s (%d parti)", message_id, first.sender, sim.id, len(delivers))
+    log.info("received SMS %s from %r on SIM %s (%d parts)", message_id, first.sender, sim.id, len(delivers))
     return message_id
 
 

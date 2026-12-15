@@ -69,7 +69,7 @@ class AtError(Exception):
         self.command = command
         self.detail = detail
         if kind == "TIMEOUT":
-            text = "nessuna risposta in tempo"
+            text = "no response in time"
         elif kind in ("CMS", "CME"):
             text = f"+{kind} ERROR: {code if code is not None else detail}"
         else:
@@ -163,17 +163,17 @@ class AtPort:
                                    want_prompt=True)
                 except AtError as exc:
                     if exc.kind == "TIMEOUT":
-                        log.warning("%s: prompt non arrivato, invio annullato con ESC", cmd)
+                        log.warning("%s: no prompt received, send aborted with ESC", cmd)
                         self._abort(cmd)
                     raise
-                log.debug("-> PDU di %d ottetti + Ctrl-Z", tpdu_length)
+                log.debug("-> PDU of %d octets + Ctrl-Z", tpdu_length)
                 self._write(pdu_hex.encode("ascii") + CTRL_Z)
                 info, _ = self._response(cmd, time.monotonic() + timeout, pdu_echo=pdu_hex)
                 for line in info:
                     m = _CMGS.match(line)
                     if m:
                         return int(m.group(1))
-                raise AtError("ERROR", None, cmd, f"OK senza +CMGS: {info!r}")
+                raise AtError("ERROR", None, cmd, f"OK without +CMGS: {info!r}")
             finally:
                 self._after_command()
 
@@ -222,7 +222,7 @@ class AtPort:
         try:
             self.ser.close()
         except Exception:  # noqa: BLE001 - la chiavetta può essere già sparita
-            log.debug("chiusura della porta non riuscita", exc_info=True)
+            log.debug("failed to close the port", exc_info=True)
 
     # --- lettura --------------------------------------------------------------
 
@@ -322,7 +322,7 @@ class AtPort:
             # aspetta ancora per qualche riga, invece di prendere quella sbagliata
             if left <= 1:
                 self._waiting_data = None
-                log.warning("%s senza la riga del PDU (arrivato %r)", urc_name, line)
+                log.warning("%s without its PDU line (got %r)", urc_name, line)
                 self._urcs.append(Urc(urc_name, args, None))
             else:
                 self._waiting_data = (urc_name, args, left - 1)
@@ -337,7 +337,7 @@ class AtPort:
             # salvo che siano la risposta a un comando proprietario con lo stesso nome
             if name is not None and urc_name == name:
                 return False
-            log.debug("riga proprietaria ignorata: %s", line)
+            log.debug("proprietary line ignored: %s", line)
             return True
         if name is not None and urc_name == name and not (urc_name in _URC_REG and "," not in args):
             return False
@@ -363,7 +363,7 @@ class AtPort:
             if line is None:
                 return
             if not self._unsolicited(line, None):
-                log.debug("riga inattesa scartata: %s", line)
+                log.debug("unexpected line discarded: %s", line)
 
     def _discard_stale(self) -> None:
         """Prima di un comando: legge e smaltisce quello che è arrivato nel frattempo.
@@ -393,10 +393,10 @@ class AtPort:
     def _dispatch(self) -> None:
         while self._urcs:
             urc = self._urcs.popleft()
-            log.debug("notifica %s: %s", urc.name, urc.args)
+            log.debug("notification %s: %s", urc.name, urc.args)
             if self.on_urc is None:
                 continue
             try:
                 self.on_urc(urc)
             except Exception:  # noqa: BLE001 - un gestore che sbaglia non deve fermare la porta
-                log.exception("errore nel gestore della notifica %s", urc.name)
+                log.exception("error in the handler of notification %s", urc.name)

@@ -78,7 +78,7 @@ SMSGW_DB=/srv/smsgw/smsgw.db SMSGW_MODEM=/dev/ttyACM0 smsgw serve
 
 ## Command line reference
 
-Every command reads `SMSGW_DB` to find the database, so run it with the same value the service uses. Command output and log messages are in Italian.
+Every command reads `SMSGW_DB` to find the database, so run it with the same value the service uses. Command output and log messages are in English.
 
 | Command | Purpose |
 |---|---|

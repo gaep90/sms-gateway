@@ -226,20 +226,20 @@ vcgencmd get_throttled
 | Docker | `docker compose logs -f smsgw` |
 | `smsgw serve` in un terminale | Standard error del processo |
 
-smsgw scrive i messaggi di log in italiano. Le righe relative alla chiavetta e al worker provengono dai logger `smsgw.modem` e `smsgw.worker`. La tabella elenca i messaggi che è più probabile dover cercare.
+smsgw scrive i messaggi di log in inglese. Le righe relative alla chiavetta e al worker provengono dai logger `smsgw.modem` e `smsgw.worker`. La tabella elenca i messaggi che è più probabile dover cercare.
 
 | Messaggio di log | Significato |
 |---|---|
-| `porta aperta: <port>` | La porta seriale è stata aperta. |
-| `chiavetta pronta: <manufacturer> <model> rev <firmware>, IMEI ..., IMSI ...` | La chiavetta ha risposto e la SIM è pronta. |
-| `memoria degli SMS: SIM (prima: ...)` | La memoria degli SMS è stata impostata sulla SIM. |
-| `chiavetta registrata in rete (+CREG stat 1)` | Registrata in rete: l'invio è abilitato. |
-| `chiavetta non registrata in rete (+CREG stat N): invii sospesi` | Non registrata: i messaggi restano in coda. |
-| `chiavetta non disponibile: <reason>; nuovo tentativo tra N s` | La chiavetta non è utilizzabile; smsgw chiude la porta e riprova dopo N secondi. |
-| `messaggio <id> inviato in N parti` | Tutte le parti del messaggio sono state accettate dalla rete. |
-| `messaggio <id> parte N: rapporto TP-ST 0x00 (DELIVERED)` | Ricevuto il rapporto di consegna di una parte. |
-| `messaggio <id>: <error>; resta in coda, invii sospesi per 30 s` | Errore temporaneo: il messaggio resta in coda e gli invii si fermano per 30 secondi. |
-| `rapporti di consegna non disponibili: i messaggi resteranno PENDING fino alla scadenza` | I rapporti di consegna sono attivi ma la chiavetta li ha rifiutati. |
+| `port open: <port>` | La porta seriale è stata aperta. |
+| `modem ready: <manufacturer> <model> rev <firmware>, IMEI ..., IMSI ...` | La chiavetta ha risposto e la SIM è pronta. |
+| `SMS storage: SIM (previously: ...)` | La memoria degli SMS è stata impostata sulla SIM. |
+| `modem registered on the network (+CREG stat 1)` | Registrata in rete: l'invio è abilitato. |
+| `modem not registered on the network (+CREG stat N): sending paused` | Non registrata: i messaggi restano in coda. |
+| `modem unavailable: <reason>; retrying in N s` | La chiavetta non è utilizzabile; smsgw chiude la porta e riprova dopo N secondi. |
+| `message <id> sent in N parts` | Tutte le parti del messaggio sono state accettate dalla rete. |
+| `message <id> part N: delivery report TP-ST 0x00 (DELIVERED)` | Ricevuto il rapporto di consegna di una parte. |
+| `message <id>: <error>; kept in queue, sending paused for 30 s` | Errore temporaneo: il messaggio resta in coda e gli invii si fermano per 30 secondi. |
+| `delivery reports unavailable: messages will stay PENDING until they expire` | I rapporti di consegna sono attivi ma la chiavetta li ha rifiutati. |
 
 ### Ripristino automatico
 
@@ -253,16 +253,16 @@ smsgw scrive i messaggi di log in italiano. Le righe relative alla chiavetta e a
 
 | Sintomo | Causa e soluzione |
 |---|---|
-| Nessuna riga `porta aperta` o `chiavetta`; i messaggi restano `NEW` | `SMSGW_MODEM` è vuota. Senza di essa smsgw accetta i messaggi e li mette in coda, ma non li invia mai. Impostala (vedi [Configurazione](configurazione.md)). |
-| `chiavetta non disponibile: ... could not open port ... No such file or directory` | Percorso errato, oppure la chiavetta è ancora in modalità CD-ROM. Controlla `lsusb` e `ls -l /dev/serial/by-id/`. |
-| `chiavetta non disponibile: ... Permission denied` | L'utente di smsgw non fa parte del gruppo `dialout`. |
-| `chiavetta non disponibile: ... Access is denied` (Windows) | Un altro programma, spesso il software di connessione del produttore, occupa la porta COM. |
-| `chiavetta non disponibile: la chiavetta non risponde ad AT` | La porta non è quella AT, oppure un altro programma la sta usando. Prova le altre interfacce e controlla ModemManager. |
+| Nessuna riga `port open` o `modem`; i messaggi restano `NEW` | `SMSGW_MODEM` è vuota. Senza di essa smsgw accetta i messaggi e li mette in coda, ma non li invia mai. Impostala (vedi [Configurazione](configurazione.md)). |
+| `modem unavailable: ... could not open port ... No such file or directory` | Percorso errato, oppure la chiavetta è ancora in modalità CD-ROM. Controlla `lsusb` e `ls -l /dev/serial/by-id/`. |
+| `modem unavailable: ... Permission denied` | L'utente di smsgw non fa parte del gruppo `dialout`. |
+| `modem unavailable: ... Access is denied` (Windows) | Un altro programma, spesso il software di connessione del produttore, occupa la porta COM. |
+| `modem unavailable: modem does not respond to AT` | La porta non è quella AT, oppure un altro programma la sta usando. Prova le altre interfacce e controlla ModemManager. |
 | Con Docker, il container non si avvia | `SMSGW_DEVICE` non è impostata in `.env`, oppure il dispositivo non esiste quando il container parte. |
 
 ### Porta occupata da ModemManager
 
-Su Linux due programmi possono aprire contemporaneamente la stessa porta seriale senza errori. Se anche ModemManager usa la chiavetta, smsgw riceve risposte destinate a ModemManager e perde le proprie. Sintomi tipici sono errori ripetuti `nessuna risposta in tempo` o `la chiavetta non risponde ad AT`, seguiti da riconnessioni, su una chiavetta che risponde correttamente quando la provi da sola.
+Su Linux due programmi possono aprire contemporaneamente la stessa porta seriale senza errori. Se anche ModemManager usa la chiavetta, smsgw riceve risposte destinate a ModemManager e perde le proprie. Sintomi tipici sono errori ripetuti `no response in time` o `modem does not respond to AT`, seguiti da riconnessioni, su una chiavetta che risponde correttamente quando la provi da sola.
 
 Verifica con `mmcli -L`. Se la chiavetta compare nell'elenco, installa o estendi la regola udev (vedi [Tenere ModemManager lontano dalla chiavetta](#2-tenere-modemmanager-lontano-dalla-chiavetta)), ricollega la chiavetta oppure disattiva ModemManager. Assicurati inoltre che nessun programma terminale (`picocom`, `minicom`, lo script di prova) sia ancora collegato alla porta.
 
@@ -270,21 +270,21 @@ Verifica con `mmcli -L`. Se la chiavetta compare nell'elenco, installa o estendi
 
 | Messaggio di log | Causa e soluzione |
 |---|---|
-| `SIM non pronta: SIM PIN` o `SIM PUK` | La SIM chiede il PIN. Disattivalo (vedi [PIN della SIM](#pin-della-sim)). |
-| `SIM assente o non leggibile (...)` | SIM mancante, inserita al contrario o difettosa. |
-| `IMSI non leggibile` | La chiavetta non restituisce l'identità della SIM. Reinserisci la SIM e riavvia. |
-| `chiavetta non registrata in rete (+CREG stat N)` | La chiavetta non è in rete. `0`: non cerca; `2`: in ricerca; `3`: registrazione negata (SIM non attiva o bloccata); `4`: sconosciuto. |
+| `SIM not ready: SIM PIN` o `SIM PUK` | La SIM chiede il PIN. Disattivalo (vedi [PIN della SIM](#pin-della-sim)). |
+| `SIM missing or unreadable (...)` | SIM mancante, inserita al contrario o difettosa. |
+| `IMSI unreadable` | La chiavetta non restituisce l'identità della SIM. Reinserisci la SIM e riavvia. |
+| `modem not registered on the network (+CREG stat N)` | La chiavetta non è in rete. `0`: non cerca; `2`: in ricerca; `3`: registrazione negata (SIM non attiva o bloccata); `4`: sconosciuto. |
 
 Se la registrazione non riesce, controlla il segnale con `AT+CSQ`, sposta la chiavetta (una corta prolunga USB aiuta), verifica che la SIM sia attiva e che in quel luogo il tuo operatore offra una tecnologia radio supportata dalla chiavetta (2G, 3G o 4G).
 
 ### SMS non ricevuti
 
-- smsgw legge la memoria della SIM quando apre la chiavetta, ogni volta che la chiavetta segnala un nuovo SMS (`+CMTI`) e comunque ogni 60 secondi. Se la chiavetta rifiuta le notifiche, il log mostra `la chiavetta rifiuta +CNMI: niente rapporti di consegna, SMS in arrivo letti a intervalli` e gli SMS vengono raccolti solo con la lettura ogni 60 secondi.
+- smsgw legge la memoria della SIM quando apre la chiavetta, ogni volta che la chiavetta segnala un nuovo SMS (`+CMTI`) e comunque ogni 60 secondi. Se la chiavetta rifiuta le notifiche, il log mostra `modem rejects +CNMI: no delivery reports, incoming SMS polled periodically` e gli SMS vengono raccolti solo con la lettura ogni 60 secondi.
 - Gli SMS ricevuti vengono cancellati dalla SIM dopo il salvataggio: cercali con `GET /received-messages`, non sulla SIM.
-- Un messaggio in più parti compare quando sono arrivate tutte le parti. Se dopo 24 ore mancano ancora delle parti, compare con quelle ricevute fino a quel momento e il log mostra `messaggio ricevuto ... incompleto: mancano le parti ...`.
-- `lettura degli SMS ricevuti non riuscita: ...` significa che la chiavetta ha rifiutato di elencare la propria memoria. `la chiavetta rifiuta la memoria della SIM` significa che ha rifiutato di memorizzare gli SMS sulla SIM; smsgw mantiene la memoria attuale della chiavetta e riprova a ogni lettura.
-- `SMS ricevuto illeggibile (...), messo in quarantena` significa che un messaggio non è stato decodificato. Viene tenuto da parte e rimosso dalla SIM la seconda volta che viene letto invariato.
-- `+CMGL: PDU dell'SMS N di lunghezza diversa da quella attesa` significa che l'elenco è arrivato alterato, di solito per una notifica arrivata nel mezzo. L'SMS resta sulla SIM e viene riletto più tardi.
+- Un messaggio in più parti compare quando sono arrivate tutte le parti. Se dopo 24 ore mancano ancora delle parti, compare con quelle ricevute fino a quel momento e il log mostra `received message ... incomplete: missing parts ...`.
+- `reading received SMS failed: ...` significa che la chiavetta ha rifiutato di elencare la propria memoria. `modem rejects SIM storage` significa che ha rifiutato di memorizzare gli SMS sulla SIM; smsgw mantiene la memoria attuale della chiavetta e riprova a ogni lettura.
+- `unreadable received SMS (...), quarantined` significa che un messaggio non è stato decodificato. Viene tenuto da parte e rimosso dalla SIM la seconda volta che viene letto invariato.
+- `+CMGL: PDU of SMS N does not match the expected length` significa che l'elenco è arrivato alterato, di solito per una notifica arrivata nel mezzo. L'SMS resta sulla SIM e viene riletto più tardi.
 - Se i messaggi vengono salvati ma la tua applicazione non riceve notifiche, controlla le impostazioni del callback in [Ricezione degli SMS](ricezione.md).
 
 ### Rapporti di consegna mancanti
@@ -292,14 +292,14 @@ Se la registrazione non riesce, controlla il segnale con `AT+CSQ`, sposta la chi
 Senza rapporto di consegna un messaggio resta `PENDING` e diventa `EXPIRED` dopo 48 ore.
 
 - `SMSGW_DELIVERY_REPORTS=0` disattiva i rapporti di consegna: smsgw non li richiede.
-- `rapporti di consegna non disponibili: i messaggi resteranno PENDING fino alla scadenza` o `la chiavetta rifiuta i rapporti di consegna in +CNMI`: la chiavetta non inoltra i rapporti. Prova un'altra chiavetta.
-- `rapporto senza parte corrispondente: ...`: è arrivato un rapporto che non corrisponde a nessun messaggio inviato da questa SIM, ad esempio uno inviato prima dell'azzeramento del database.
+- `delivery reports unavailable: messages will stay PENDING until they expire` o `modem rejects delivery reports in +CNMI`: la chiavetta non inoltra i rapporti. Prova un'altra chiavetta.
+- `delivery report with no matching part: ...`: è arrivato un rapporto che non corrisponde a nessun messaggio inviato da questa SIM, ad esempio uno inviato prima dell'azzeramento del database.
 - Un rapporto con stato da `0x00` a `0x02` segna la parte come consegnata. Uno stato tra `0x20` e `0x3F` è temporaneo: la rete sta ancora tentando e il messaggio resta `PENDING`. Qualsiasi altro stato lo rende `UNDELIVERABLE`.
 - Alcuni operatori o reti di destinazione non restituiscono i rapporti. In questo caso dal lato della chiavetta non c'è nulla da fare.
 
 ### Disconnessioni della chiavetta
 
-Se il log mostra `chiavetta non disponibile` subito dopo un invio, spesso seguito da `invio precedente interrotto, la parte può essere già partita (tentativo N di 3)`, la chiavetta si è scollegata dal bus USB durante la trasmissione.
+Se il log mostra `modem unavailable` subito dopo un invio, spesso seguito da `previous send interrupted, the part may already have been sent (attempt N of 3)`, la chiavetta si è scollegata dal bus USB durante la trasmissione.
 
 - **Alimentazione.** È la causa più probabile su un Raspberry Pi o su un portatile. Usa un hub USB alimentato e controlla `vcgencmd get_throttled` (vedi [Alimentazione](#alimentazione)).
 - **Passthrough USB.** Sono state osservate disconnessioni con la chiavetta collegata a WSL tramite `usbipd`, e non con la stessa chiavetta e la stessa SIM collegate direttamente a un Raspberry Pi. Preferisci un collegamento diretto.

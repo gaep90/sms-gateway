@@ -99,11 +99,11 @@ def _parse_cmgl(lines: list[str], mismatched: set[tuple[int, str]] | None = None
             elif mismatched is None or (header[0], line.upper()) not in mismatched:
                 if mismatched is not None:
                     mismatched.add((header[0], line.upper()))
-                log.warning("+CMGL: PDU dell'SMS %d di lunghezza diversa da quella attesa (%d),"
-                            " lasciato sulla SIM", header[0], header[2])
+                log.warning("+CMGL: PDU of SMS %d does not match the expected length (%d),"
+                            " left on the SIM", header[0], header[2])
             header = None
         else:
-            log.debug("+CMGL: riga inattesa %r", line)
+            log.debug("+CMGL: unexpected line %r", line)
     return stored
 
 
@@ -200,7 +200,7 @@ class Modem:
     def __init__(self, url: str | None = None, *, baudrate: int = 115200, serial_obj=None,
                  on_urc: Callable[[Urc], None] | None = None):
         if url is None and serial_obj is None:
-            raise ValueError("serve url o serial_obj")
+            raise ValueError("url or serial_obj is required")
         self.url = url
         self.baudrate = baudrate
         self.on_urc = on_urc
@@ -224,7 +224,7 @@ class Modem:
     @property
     def port(self) -> AtPort:
         if self._port is None:
-            raise ModemError("chiavetta non aperta")
+            raise ModemError("modem not open")
         return self._port
 
     def open(self) -> None:
@@ -235,7 +235,7 @@ class Modem:
             # timeout=0: read non blocca, le attese le gestisce AtPort
             ser = serial.serial_for_url(self.url, baudrate=self.baudrate, timeout=0)
         self._port = AtPort(ser, on_urc=self.on_urc)
-        log.info("porta aperta: %s", self.url or ser)
+        log.info("port open: %s", self.url or ser)
 
     def init(self, *, delivery_reports: bool) -> ModemInfo:
         """Prepara la chiavetta all'invio in modo PDU e ne legge l'identità.
@@ -268,7 +268,7 @@ class Modem:
             smsc=_parse_csca(self._query("AT+CSCA?")),
         )
         self.info = info
-        log.info("chiavetta pronta: %s %s rev %s, IMEI %s, IMSI %s, ICCID %s, numero %s",
+        log.info("modem ready: %s %s rev %s, IMEI %s, IMSI %s, ICCID %s, number %s",
                  info.manufacturer, info.model, info.revision, info.imei, info.imsi,
                  info.iccid, info.msisdn)
         return info
@@ -353,9 +353,9 @@ class Modem:
                 self.port.command("AT", AT_PROBE_TIMEOUT)
                 return
             except AtError as exc:
-                log.debug("AT, tentativo %d: %s", attempt + 1, exc)
+                log.debug("AT, attempt %d: %s", attempt + 1, exc)
                 last = exc
-        raise ModemError("la chiavetta non risponde ad AT") from last
+        raise ModemError("modem does not respond to AT") from last
 
     def _check_sim(self) -> None:
         for attempt in range(SIM_BUSY_RETRIES + 1):
@@ -368,12 +368,12 @@ class Modem:
                 if busy and attempt < SIM_BUSY_RETRIES:
                     time.sleep(SIM_BUSY_WAIT)
                     continue
-                raise SimNotReady(f"SIM assente o non leggibile ({exc})") from exc
+                raise SimNotReady(f"SIM missing or unreadable ({exc})") from exc
             state = _first_value(lines, "+CPIN")
             if state is not None and state.upper() == "READY":
                 return
             # "SIM PIN", "SIM PUK"...: la SIM va preparata a mano (PIN tolto)
-            raise SimNotReady(f"SIM non pronta: {state or lines!r}")
+            raise SimNotReady(f"SIM not ready: {state or lines!r}")
 
     def _use_sim_storage(self, *, quiet: bool = False) -> None:
         """SMS salvati sulla SIM. Se la chiavetta rifiuta, resta la memoria che usa già
@@ -387,8 +387,8 @@ class Modem:
             if exc.kind == "TIMEOUT":
                 raise
             if not quiet:
-                log.warning("la chiavetta rifiuta la memoria della SIM (%s): resta %s", exc,
-                            ",".join(before) or "sconosciuta")
+                log.warning("modem rejects SIM storage (%s): keeping %s", exc,
+                            ",".join(before) or "unknown")
             return
         self.sim_storage = True
         self.read_memory = self._default_read_memory = "SM"
@@ -397,8 +397,8 @@ class Modem:
         if len(after) >= 3 and after[0] != after[2]:
             # Gli SMS nuovi finirebbero in una memoria che AT+CMGL non elenca: si leggono
             # dalla memoria che +CMTI indica (lavoratore)
-            log.warning("memoria degli SMS: lettura %s, arrivo %s", after[0], after[2])
-        log.info("memoria degli SMS: SIM (prima: %s)", ",".join(before) or "sconosciuta")
+            log.warning("SMS storage: read %s, incoming %s", after[0], after[2])
+        log.info("SMS storage: SIM (previously: %s)", ",".join(before) or "unknown")
 
     def _memories(self) -> list[str]:
         """Memorie di +CPMS? (lettura, scrittura, arrivo); vuoto se la chiavetta non risponde."""
@@ -417,13 +417,13 @@ class Modem:
                 except AtError as exc:
                     if exc.kind == "TIMEOUT":
                         raise
-                    log.debug("%s rifiutato: %s", cmd, exc)
+                    log.debug("%s rejected: %s", cmd, exc)
                     continue
                 if delivery_reports and not ds:
-                    log.warning("la chiavetta rifiuta i rapporti di consegna in +CNMI")
+                    log.warning("modem rejects delivery reports in +CNMI")
                 return True, bool(ds)
         if not quiet:
-            log.warning("la chiavetta rifiuta +CNMI: niente rapporti di consegna, SMS in arrivo letti a intervalli")
+            log.warning("modem rejects +CNMI: no delivery reports, incoming SMS polled periodically")
         return False, False
 
     def _imsi(self) -> str:
@@ -432,9 +432,9 @@ class Modem:
         except AtError as exc:
             if exc.kind == "TIMEOUT":
                 raise
-            raise ModemError(f"IMSI non leggibile ({exc})") from exc
+            raise ModemError(f"IMSI unreadable ({exc})") from exc
         if imsi is None:
-            raise ModemError("IMSI non leggibile: risposta senza cifre")
+            raise ModemError("IMSI unreadable: response has no digits")
         return imsi
 
     def _query(self, cmd: str) -> list[str]:
